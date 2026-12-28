@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:jevvels/new_entry/supabase_storage_adapter.dart';
 import 'package:jevvels/new_entry/utils/build_category_section.dart';
 import 'package:jevvels/new_entry/utils/build_image_section.dart';
 import 'package:jevvels/new_entry/utils/build_metals_section.dart';
@@ -23,8 +22,6 @@ class JewelryFormPage extends StatefulWidget {
 }
 
 class _JewelryFormPageState extends State<JewelryFormPage> {
-  late final AttachmentSyncQueue _billAttachmentQueue;
-  late final AttachmentSyncQueue _itemAttachmentQueue;
   final _uuid = Uuid();
 
   final _formKey = GlobalKey<FormState>();
@@ -68,56 +65,6 @@ class _JewelryFormPageState extends State<JewelryFormPage> {
   String? _shopName;
   String? _notes;
   Map<String, dynamic>? _pricing;
-
-  @override
-  void initState() {
-    super.initState();
-
-    final remoteStorage = SupabaseStorageAdapter('images');
-
-    _billAttachmentQueue = AttachmentSyncQueue(
-      db,
-      remoteStorage,
-      remotePrefix: 'bills',
-      idColumn: 'bill_images_id',
-    );
-
-    _itemAttachmentQueue = AttachmentSyncQueue(
-      db,
-      remoteStorage,
-      remotePrefix: 'items',
-      idColumn: 'item_images_id',
-    );
-
-    _billAttachmentQueue.init();
-    _itemAttachmentQueue.init();
-  }
-
-  Future<void> _copyAndQueue(
-    File picked,
-    String id,
-    AttachmentSyncQueue queue,
-  ) async {
-    final baseFilename = '$id.jpg';
-    final storageDir = await queue.getStorageDirectory();
-
-    final prefix = queue.remotePrefix; // 'bills' or 'items'
-    final remotePath = prefix.isEmpty
-        ? baseFilename
-        : '$prefix/$baseFilename'; // 'bills/id.jpg'
-
-    final targetPath = '$storageDir/$remotePath';
-
-    // Ensure 'bills' or 'items' folder exists under storageDir
-    final dir = Directory(
-      targetPath.substring(0, targetPath.lastIndexOf('/')),
-    );
-    await dir.create(recursive: true);
-    await File(picked.path).copy(targetPath);
-
-    final size = await File(targetPath).length();
-    await queue.saveFile(id, size);
-  }
 
   Future<bool> _confirmUploadDialog() async {
     final result = await showDialog<bool>(
@@ -334,22 +281,19 @@ class _JewelryFormPageState extends State<JewelryFormPage> {
                     if (ok) {
                       final billId = _uuid.v4();
 
-                      // 🔹 This is the *remote* path in Supabase
-                      final remotePath = 'bills/$billId.jpg';
-
-                      // 🔹 Store remote path in bill_images.path
+                      // Save the file before the record that points to it
+                      final remotePath = await photoUploads.savePhoto(
+                          bill, billId, AttachmentSyncQueue.billsFolder);
                       await db.execute(
                         'INSERT INTO bill_images (id, path) VALUES (?, ?)',
                         [billId, remotePath],
                       );
 
+                      if (!mounted) return;
                       setState(() {
                         _billImage = bill;
                         _billImageId = billId;
                       });
-
-                      // 🔹 Copy file to local attachments/bills/<id>.jpg + queue upload
-                      await _copyAndQueue(bill, billId, _billAttachmentQueue);
                     } else {
                       setState(() {
                         _billImage = null;
@@ -363,20 +307,19 @@ class _JewelryFormPageState extends State<JewelryFormPage> {
                     if (ok) {
                       final itemId = _uuid.v4();
 
-                      // REMOTE path for Supabase
-                      final remotePath = 'items/$itemId.jpg';
-
+                      // Save the file before the record that points to it
+                      final remotePath = await photoUploads.savePhoto(
+                          item, itemId, AttachmentSyncQueue.itemsFolder);
                       await db.execute(
                         'INSERT INTO item_images (id, path) VALUES (?, ?)',
                         [itemId, remotePath],
                       );
 
+                      if (!mounted) return;
                       setState(() {
                         _itemImage = item;
                         _itemImageId = itemId;
                       });
-
-                      await _copyAndQueue(item, itemId, _itemAttachmentQueue);
                     } else {
                       setState(() {
                         _itemImage = null;

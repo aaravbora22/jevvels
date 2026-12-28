@@ -4,6 +4,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:jevvels/src/pages/splash_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:jevvels/new_entry/supabase_powersync_images.dart';
+
 import 'package:jevvels/authentication/data/datasources/supabase_auth_datasource.dart';
 import 'package:jevvels/authentication/data/repositories/auth_respository_impl.dart';
 import 'package:jevvels/authentication/domain/usecases/sign_in.dart';
@@ -27,6 +29,7 @@ Future<void> main() async {
 
   // 3. Open PowerSync DB
   await openPowerSyncDatabase();
+  startPhotoUploads(db);
 
   // // 🔥 One-time: wipe old attachment queue rows
   // await db.execute('DELETE FROM attachments_queue');

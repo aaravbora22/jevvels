@@ -7,6 +7,9 @@ class SupabaseStorageAdapter extends AbstractRemoteStorageAdapter {
   final String bucket;
   SupabaseStorageAdapter(this.bucket);
 
+  /// Uploads run one at a time, so a stalled one must not block the rest.
+  static const _uploadTimeout = Duration(minutes: 2);
+
   @override
   Future<void> uploadFile(
     String filename,
@@ -21,7 +24,8 @@ class SupabaseStorageAdapter extends AbstractRemoteStorageAdapter {
           filename,
           file,
           fileOptions: const FileOptions(upsert: true),
-        );
+        )
+        .timeout(_uploadTimeout);
   }
 
   @override
