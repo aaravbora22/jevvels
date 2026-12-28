@@ -4,7 +4,6 @@
 *.pyc
 *.swp
 .DS_Store
-.env
 .atom/
 .build/
 .buildlog/
@@ -19,10 +18,8 @@ migrate_working_dir/
 *.iws
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
+# VS Code settings (contain machine-specific paths)
+.vscode/
 
 # Flutter/Dart/Pub related
 **/doc/api/
@@ -44,3 +41,18 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Xcode build cache (contains local paths)
+/ios/build/
+
+# Secrets and signing files
+.env
+.env.*
+!.env.example
+key.properties
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.mobileprovision
