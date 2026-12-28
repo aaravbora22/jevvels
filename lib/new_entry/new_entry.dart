@@ -55,8 +55,6 @@ class _JewelryFormPageState extends State<JewelryFormPage> {
   File? _itemImage;
   String? _itemImageId;
 
-  String? _category;
-  String? _customCategory;
   List<Map<String, dynamic>> _metals = [
     {
       "metal": null,
@@ -395,8 +393,6 @@ class _JewelryFormPageState extends State<JewelryFormPage> {
                 onCategoryChanged: (cat, customCat) {
                   setState(() {
                     _selectedCategory = cat;
-                    _category = cat;
-                    _customCategory = customCat;
                   });
                 },
               ),
@@ -465,7 +461,11 @@ class _JewelryFormPageState extends State<JewelryFormPage> {
                   final jewelryItemId = uuid.v4();
 
                   // category lookup/insert
-                  final categoryName = _category ?? _customCategory ?? '';
+                  final customCategory = _customCategoryController.text.trim();
+                  final categoryName =
+                      _selectedCategory == 'Other' && customCategory.isNotEmpty
+                          ? customCategory
+                          : _selectedCategory;
                   String categoryId;
                   final catRes = await db.execute(
                       'SELECT id FROM categories WHERE name = ?',

@@ -63,17 +63,24 @@ for (final row in metalsCache) {
         }
       }
 
-      for (final item in items) {
-        final itemId = item['id'];
+      final itemIds = {for (final item in items) item['id']};
 
-        final itemMetals = await Supabase.instance.client
+      // Fetch metals in pages, since Supabase caps the rows per request.
+      const pageSize = 1000;
+      final allMetals = <Map<String, dynamic>>[];
+      while (true) {
+        final page = await Supabase.instance.client
             .from('metals')
-            .select('type, weight, karat, purity')
-            .eq('jewelry_item_id', itemId);
+            .select('jewelry_item_id, type, weight, karat, purity')
+            .order('id', ascending: true)
+            .range(allMetals.length, allMetals.length + pageSize - 1);
+        allMetals.addAll(page);
+        if (page.length < pageSize) break;
+      }
 
-        if (itemMetals.isEmpty) continue;
+      for (final m in allMetals) {
+        if (!itemIds.contains(m['jewelry_item_id'])) continue;
 
-        for (final m in itemMetals) {
   final type = m['type'].toString().toLowerCase();
   final weight = (m['weight'] as num).toDouble();
 
@@ -108,8 +115,6 @@ for (final row in metalsCache) {
   totalCurrentValue += value;
   metalTotals[type] = (metalTotals[type] ?? 0) + weight;
   metalCurrentValues[type] = (metalCurrentValues[type] ?? 0) + value;
-}
-
       }
 
       final totalWeight = metalTotals.values.fold(0.0, (a, b) => a + b);

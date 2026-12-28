@@ -166,18 +166,18 @@ class _BiometricProtectedDashboardState
   }
 
   Future<void> _runBiometricCheck() async {
-    final enabled =
-        await _secureStorage.read(key: 'biometric_enabled') == 'true';
-
-    if (!enabled) {
-      if (!mounted) return;
-      setState(() {
-        _checking = false; // no biometric → just show Dashboard
-      });
-      return;
-    }
-
     try {
+      final enabled =
+          await _secureStorage.read(key: 'biometric_enabled') == 'true';
+
+      if (!enabled) {
+        if (!mounted) return;
+        setState(() {
+          _checking = false; // no biometric → just show Dashboard
+        });
+        return;
+      }
+
       final ok = await _localAuth.authenticate(
         localizedReason: 'Unlock Jevvels with Face ID',
         options: const AuthenticationOptions(
@@ -194,20 +194,21 @@ class _BiometricProtectedDashboardState
           _checking = false; // passed Face ID
         });
       } else {
-        // failed or cancelled → send to login
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const LoginPage()),
-          (route) => false,
-        );
+        _requirePasswordLogin(); // failed or cancelled
       }
     } catch (e) {
       if (!mounted) return;
-      // Here we "fail open" and show Dashboard anyway.
-      // If you want fail-closed, push LoginPage instead.
-      setState(() {
-        _checking = false;
-      });
+      // Fail closed: if the check can't run, require the password instead.
+      debugPrint('Biometric check failed: $e');
+      _requirePasswordLogin();
     }
+  }
+
+  void _requirePasswordLogin() {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+      (route) => false,
+    );
   }
 
   @override
