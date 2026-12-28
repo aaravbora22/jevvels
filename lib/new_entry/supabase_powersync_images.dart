@@ -39,12 +39,13 @@ class AttachmentSyncQueue extends AbstractAttachmentQueue {
     await init();
 
     Connectivity().onConnectivityChanged.listen((results) {
-      if (!results.contains(ConnectivityResult.none)) _retry();
+      if (!results.contains(ConnectivityResult.none)) retryNow();
     });
-    AppLifecycleListener(onResume: _retry);
+    AppLifecycleListener(onResume: retryNow);
   }
 
-  void _retry() {
+  /// Tries waiting photos again without waiting for the next timer.
+  void retryNow() {
     unawaited(syncingService.runSync().catchError((Object e) {
       debugPrint('Photo upload retry failed: $e');
     }));

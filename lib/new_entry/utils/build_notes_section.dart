@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:jevvels/widgets/build_text_field.dart';
+import 'package:jevvels/ui/ui.dart';
 
 typedef NotesChanged = void Function(String notes);
 
@@ -15,7 +15,7 @@ class BuildNotesSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BuildTextField(
+    return JevTextField(
       label: 'Notes',
       controller: controller,
       hint: 'Type anything you want us to remember about this entry',

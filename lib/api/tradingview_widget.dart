@@ -10,13 +10,22 @@ class TradingViewWebView extends StatefulWidget {
 
 class _TradingViewWebViewState extends State<TradingViewWebView> {
   late final WebViewController _controller;
+  Brightness? _loaded;
 
   @override
   void initState() {
     super.initState();
     _controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..loadHtmlString(_tradingViewHtml);
+      ..setJavaScriptMode(JavaScriptMode.unrestricted);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final brightness = Theme.of(context).brightness;
+    if (brightness == _loaded) return;
+    _loaded = brightness;
+    _controller.loadHtmlString(_tradingViewHtml(brightness));
   }
 
   @override
@@ -25,7 +34,12 @@ class _TradingViewWebViewState extends State<TradingViewWebView> {
   }
 }
 
-const String _tradingViewHtml = '''
+String _tradingViewHtml(Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  final background = dark ? '#0F0F0F' : '#FFFFFF';
+  final grid = dark ? 'rgba(242, 242, 242, 0.06)' : 'rgba(39, 36, 36, 0.08)';
+
+  return '''
 <!DOCTYPE html>
 <html>
   <head>
@@ -37,7 +51,7 @@ const String _tradingViewHtml = '''
         height: 100%;
         width: 100%;
         overflow: hidden;
-        background-color: #0F0F0F;
+        background-color: $background;
       }
     </style>
   </head>
@@ -59,10 +73,10 @@ const String _tradingViewHtml = '''
         "save_image": true,
         "style": "1",
         "symbol": "OANDA:XAUUSD",
-        "theme": "dark",
+        "theme": "${dark ? 'dark' : 'light'}",
         "timezone": "Etc/UTC",
-        "backgroundColor": "#0F0F0F",
-        "gridColor": "rgba(242, 242, 242, 0.06)",
+        "backgroundColor": "$background",
+        "gridColor": "$grid",
         "watchlist": [],
         "withdateranges": false,
         "compareSymbols": [],
@@ -74,3 +88,4 @@ const String _tradingViewHtml = '''
   </body>
 </html>
 ''';
+}

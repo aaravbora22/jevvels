@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:jevvels/authentication/presentation/pages/auth_gate.dart';
+import 'package:jevvels/ui/ui.dart';
 
 class JevvelsSplashScreen extends StatefulWidget {
   const JevvelsSplashScreen({super.key});
@@ -13,6 +14,7 @@ class _JevvelsSplashScreenState extends State<JevvelsSplashScreen> {
   void initState() {
     super.initState();
     Future.delayed(const Duration(seconds: 3), () {
+      if (!mounted) return; // the login ended: already on the login page
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -24,26 +26,18 @@ class _JevvelsSplashScreenState extends State<JevvelsSplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      backgroundColor: Color.fromARGB(255, 39, 36, 36),
+    final gold = context.jevColors.accentText;
+    return Scaffold(
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.diamond,
-              size: 110,
-              color: Color(0xFFB99750),
-            ),
-            SizedBox(height: 20),
+            Icon(Icons.diamond, size: 110, color: gold),
+            const SizedBox(height: 20),
             Text(
               'Jevvels',
-              style: TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFFB99750),
-                letterSpacing: 2,
-              ),
+              style: context.jevText.display
+                  .copyWith(color: gold, letterSpacing: 2),
             ),
           ],
         ),

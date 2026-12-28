@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:jevvels/new_entry/utils/signed_url.dart';
+import 'package:jevvels/ui/ui.dart';
 import 'package:jevvels/powersync/powersync_connector.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -82,56 +83,6 @@ class _BillsPageState extends State<BillsPage> {
             "Sorry, you can't view your information without a network connection.";
       });
     }
-  }
-
-  Future<void> _showImageDialog(String url) async {
-    await showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          backgroundColor: const Color(0xFF272424),
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 10, vertical: 24),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          contentPadding: const EdgeInsets.all(16),
-          content: SizedBox(
-            width: MediaQuery.of(context).size.width * 0.9,
-            height: MediaQuery.of(context).size.height * 0.7,
-            child: Column(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: InteractiveViewer(
-                      minScale: 0.5,
-                      maxScale: 4.0,
-                      child: Image.network(
-                        url,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text(
-                    'Close',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontFamily: 'Main Font',
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                )
-              ],
-            ),
-          ),
-        );
-      },
-    );
   }
 
   Future<void> _deleteBill(Map<String, dynamic> bill) async {
@@ -274,32 +225,9 @@ class _BillsPageState extends State<BillsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF272424),
-      appBar: AppBar(
-        iconTheme: const IconThemeData(color: Color(0xFFB99750)),
-        title: const Text(
-          'Bills',
-          style: TextStyle(
-            fontFamily: 'Main Font',
-            color: Color(0xFFB99750),
-            fontWeight: FontWeight.bold,
-            fontSize: 30,
-          ),
-        ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text('Bills')),
       body: _bills.isEmpty
-          ? Center(
-              child: Text(
-                _offlineError ?? 'No bills found.',
-                style: const TextStyle(
-                  color: Colors.white54,
-                  fontFamily: 'Main Font',
-                  fontSize: 20,
-                ),
-              ),
-            )
+          ? JevEmptyState(_offlineError ?? 'No bills found.')
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: _bills.length,
@@ -312,141 +240,35 @@ class _BillsPageState extends State<BillsPage> {
                 final makingCost = bill['making_cost'] as num?;
                 final preciousRate = bill['precious_metals_rate'] as num?;
 
-                final imageUrl =
-                    _getBillImageUrl(bill['bill_image_path'] as String?);
-
                 return GestureDetector(
                   onLongPress: () async {
-                    final confirm = await showDialog<bool>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        backgroundColor: const Color(0xFF272424),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        title: const Text(
-                          'Delete Entry',
-                          style: TextStyle(
-                            color: Color(0xFFB99750),
-                            fontFamily: 'Main Font',
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        content: const Text(
+                    final confirm = await showJevConfirm(
+                      context,
+                      title: 'Delete Entry',
+                      message:
                           'Are you sure you want to delete this entry and all its details? This cannot be undone.',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontFamily: 'Main Font',
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, false),
-                            child: const Text(
-                              'Cancel',
-                              style: TextStyle(
-                                  color: Colors.white70,
-                                  fontFamily: 'Main Font',
-                                  fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, true),
-                            child: const Text(
-                              'Delete',
-                              style: TextStyle(
-                                color: Color(0xFFB99750),
-                                fontFamily: 'Main Font',
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                      confirmLabel: 'Delete',
+                      danger: true,
                     );
-
-                    if (confirm == true) {
+                    if (confirm) {
                       await _deleteBill(bill);
                     }
                   },
-                  child: Card(
-                    color: const Color(0xFF2C2B2B),
-                    elevation: 6,
-                    shadowColor: Colors.black.withOpacity(0.18),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side:
-                          const BorderSide(color: Color(0xFFB99750), width: 1),
-                    ),
+                  child: JevCard(
                     margin: const EdgeInsets.only(bottom: 20),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
+                    child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               // 🧾 Bill Image from Supabase
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: FutureBuilder<String?>(
-                                  future: _getBillImageUrl(
-                                      bill['bill_image_path'] as String?),
-                                  builder: (context, snapshot) {
-                                    if (snapshot.connectionState ==
-                                        ConnectionState.waiting) {
-                                      return Container(
-                                        width: 90,
-                                        height: 90,
-                                        color: Colors.black26,
-                                      );
-                                    }
-
-                                    final url = snapshot.data;
-                                    if (url == null) {
-                                      return Container(
-                                        width: 90,
-                                        height: 90,
-                                        color: Colors.black26,
-                                        child: const Icon(
-                                          Icons.receipt_long,
-                                          color: Colors.white38,
-                                          size: 40,
-                                        ),
-                                      );
-                                    }
-
-                                    return GestureDetector(
-                                      onTap: () {
-                                        _showImageDialog(url);
-                                      },
-                                      child: Image.network(
-                                        url,
-                                        width: 90,
-                                        height: 90,
-                                        fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (context, error, stackTrace) {
-                                          return Container(
-                                            width: 90,
-                                            height: 90,
-                                            color: Colors.black26,
-                                            child: const Icon(
-                                              Icons.broken_image,
-                                              color: Colors.white38,
-                                              size: 40,
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-
-                              const SizedBox(width: 18),
+                              JevPhotoThumb(
+                            url: _getBillImageUrl(
+                                    bill['bill_image_path'] as String?),
+                            emptyIcon: Icons.receipt_long,
+                          ),
+                          const SizedBox(width: 18),
                               // Info
                               Expanded(
                                 child: LayoutBuilder(
@@ -461,12 +283,8 @@ class _BillsPageState extends State<BillsPage> {
                                               child: Text(
                                                 bill['category'] ??
                                                     'Unknown Category',
-                                                style: const TextStyle(
-                                                  fontFamily: 'Main Font',
-                                                  color: Color(0xFFB99750),
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 22,
-                                                ),
+                                                style: context.jevText.title.copyWith(
+                                              color: context.jevColors.accentText),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                               ),
@@ -474,12 +292,8 @@ class _BillsPageState extends State<BillsPage> {
                                             const SizedBox(width: 8),
                                             Text(
                                               '#${bill['id'].toString().substring(0, 6)}',
-                                              style: const TextStyle(
-                                                fontFamily: 'Main Font',
-                                                color: Colors.white54,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 13,
-                                              ),
+                                              style: context.jevText.caption.copyWith(
+                                              color: context.jevColors.textMuted),
                                             ),
                                           ],
                                         ),
@@ -488,12 +302,7 @@ class _BillsPageState extends State<BillsPage> {
                                             bill['notes'].toString().isNotEmpty)
                                           Text(
                                             bill['notes'],
-                                            style: const TextStyle(
-                                              color: Colors.white70,
-                                              fontFamily: 'Main Font',
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 15,
-                                            ),
+                                            style: context.jevText.body,
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                           ),
@@ -545,15 +354,13 @@ class _BillsPageState extends State<BillsPage> {
                           ),
                         ],
                       ),
-                    ),
                   ),
                 );
               },
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: _fetchBills,
-        backgroundColor: const Color(0xFFB99750),
-        child: const Icon(Icons.refresh, color: Colors.black),
+        child: const Icon(Icons.refresh),
       ),
     );
   }
@@ -566,37 +373,15 @@ class _InfoChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isPrice = label.startsWith('₹');
-    final bool isMaking = label.startsWith('Making:');
-    final double fontSize =
-        (isPrice || isMaking || label.startsWith('Rate:')) ? 18 : 14;
-    final FontWeight fontWeight =
-        (isPrice || isMaking) ? FontWeight.w900 : FontWeight.bold;
-    return Container(
-      margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xFF3A2F2F),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(0xFFB99750)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: const Color(0xFFB99750), size: fontSize),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: const Color(0xFFB99750),
-              fontFamily: 'Main Font',
-              fontWeight: fontWeight,
-              fontSize: fontSize,
-              letterSpacing: 0.2,
-            ),
-          ),
-        ],
-      ),
+    return JevChip(
+      icon: icon,
+      children: [
+        Text(
+          label,
+          style: context.jevText.bodyStrong
+              .copyWith(color: context.jevColors.accentText),
+        ),
+      ],
     );
   }
 }

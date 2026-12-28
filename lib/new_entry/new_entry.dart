@@ -7,12 +7,13 @@ import 'package:jevvels/new_entry/utils/build_metals_section.dart';
 import 'package:jevvels/new_entry/utils/build_notes_section.dart';
 import 'package:jevvels/new_entry/utils/build_pricing_section.dart';
 import 'package:jevvels/new_entry/utils/build_shop_section.dart';
+import 'package:jevvels/new_entry/utils/validators.dart';
 import 'package:jevvels/powersync/powersync_connector.dart';
 import 'package:jevvels/new_entry/supabase_powersync_images.dart';
 import 'package:jevvels/src/pages/dashboard.dart';
 import 'package:uuid/uuid.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:jevvels/widgets/build_text_field.dart';
+import 'package:jevvels/ui/ui.dart';
 
 class JewelryFormPage extends StatefulWidget {
   const JewelryFormPage({super.key});
@@ -66,91 +67,35 @@ class _JewelryFormPageState extends State<JewelryFormPage> {
   String? _notes;
   Map<String, dynamic>? _pricing;
 
-  Future<bool> _confirmUploadDialog() async {
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        return Dialog(
-          backgroundColor: const Color(0xFF272424),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.image, size: 48, color: Color(0xFFB99750)),
-                const SizedBox(height: 16),
-                const Text(
-                  'Upload Image?',
-                  style: TextStyle(
-                    fontFamily: 'Main Font',
-                    color: Color(0xFFB99750),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 24,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'Do you want to upload this image?',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: 'Main Font',
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    Expanded(
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          foregroundColor: const Color(0xFFB99750),
-                          side: const BorderSide(color: Color(0xFFB99750)),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        onPressed: () => Navigator.pop(context, false),
-                        child: const Text('No',
-                            style: TextStyle(
-                                fontFamily: 'Main Font',
-                                fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFB99750),
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        onPressed: () => Navigator.pop(context, true),
-                        child: const Text('Yes',
-                            style: TextStyle(
-                                fontFamily: 'Main Font',
-                                fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+  /// Marks every problem and scrolls to the first one.
+  bool _validateForm() {
+    final invalid = _formKey.currentState!.validateGranularly();
+    if (invalid.isEmpty) return true;
+
+    double top(FormFieldState<Object?> field) =>
+        (field.context.findRenderObject() as RenderBox)
+            .localToGlobal(Offset.zero)
+            .dy;
+    final first = invalid.reduce((a, b) => top(a) <= top(b) ? a : b);
+    Scrollable.ensureVisible(
+      first.context,
+      alignment: 0.3,
+      duration: const Duration(milliseconds: 300),
     );
-    return result == true;
+    showJevMessage(context, 'Not saved yet. Please fix the marked fields.');
+    return false;
+  }
+
+  Future<bool> _confirmUploadDialog() {
+    return showJevConfirm(
+      context,
+      icon: Icons.image,
+      title: 'Upload Image?',
+      message: 'Do you want to upload this image?',
+      confirmLabel: 'Yes',
+      cancelLabel: 'No',
+      dismissible: false,
+    );
   }
 
   Future<void> _cleanupTempImages() async {
@@ -233,20 +178,11 @@ class _JewelryFormPageState extends State<JewelryFormPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF272424),
       appBar: AppBar(
-        title: const Text(
-          'Add Entry',
-          style: TextStyle(
-            fontFamily: 'Main Font',
-            color: Color(0xFFB99750),
-            fontWeight: FontWeight.bold,
-            fontSize: 30,
-          ),
-        ),
+        title: const Text('Add Entry'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.close, color: Color(0xFFB99750)),
+            icon: const Icon(Icons.close),
             onPressed: () async {
               // 🔹 Clean up any temp images first
               await _cleanupTempImages();
@@ -258,8 +194,6 @@ class _JewelryFormPageState extends State<JewelryFormPage> {
             },
           ),
         ],
-        backgroundColor: Colors.transparent,
-        elevation: 0,
       ),
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -268,8 +202,12 @@ class _JewelryFormPageState extends State<JewelryFormPage> {
         },
         child: Form(
           key: _formKey,
-          child: ListView(
+          // Not a ListView: that drops off-screen fields, which skips their
+          // validation and loses their text.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
+            child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               BuildImageSection(
                 billImage: _billImage,
@@ -349,16 +287,12 @@ class _JewelryFormPageState extends State<JewelryFormPage> {
                 },
               ),
               const SizedBox(height: 20),
-              BuildTextField(
+              JevTextField(
                 label: 'Total Weight (g)',
-                                      keyboardType: TextInputType.numberWithOptions(decimal: true),
-
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 controller: totalWeightController,
-                textStyle: const TextStyle(
-                  fontFamily: 'Main Font',
-                  fontSize: 24,
-                  color: Color(0xFF2A1F1F),
-                ),
+                validator: validateWeight,
               ),
               const SizedBox(height: 20),
               BuildShopSection(
@@ -381,21 +315,13 @@ class _JewelryFormPageState extends State<JewelryFormPage> {
                 },
               ),
               const SizedBox(height: 20),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFB99750),
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
+              JevButton(
+                label: 'Save Item',
                 onPressed: () async {
-                  if (!_formKey.currentState!.validate()) return;
+                  if (!_validateForm()) return;
                   final user = Supabase.instance.client.auth.currentUser;
                   if (user == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('User not logged in!')),
-                    );
+                    showJevMessage(context, 'User not logged in!', error: true);
                     return;
                   }
 
@@ -501,23 +427,14 @@ class _JewelryFormPageState extends State<JewelryFormPage> {
                     );
                   }
 
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Entry saved!')),
-                  );
+                  showJevMessage(context, 'Entry saved!');
                   Navigator.of(context).pushReplacement(
                     MaterialPageRoute(builder: (_) => const Dashboard()),
                   );
                 },
-                child: const Text(
-                  'Save Item',
-                  style: TextStyle(
-                    fontFamily: 'Main Font',
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
               ),
             ],
+            ),
           ),
         ),
       ),

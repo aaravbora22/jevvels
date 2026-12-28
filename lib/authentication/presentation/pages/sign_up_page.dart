@@ -3,9 +3,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:jevvels/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:jevvels/authentication/presentation/bloc/auth_event.dart';
 import 'package:jevvels/authentication/presentation/bloc/auth_state.dart';
+import 'package:jevvels/authentication/presentation/pages/other_user_data.dart';
 import 'package:jevvels/authentication/presentation/pages/login_page.dart';
 import 'package:jevvels/src/pages/dashboard.dart';
-import 'package:jevvels/widgets/build_text_field.dart';
+import 'package:jevvels/ui/ui.dart';
 
 class SignUpPage extends StatefulWidget {
   const SignUpPage({super.key});
@@ -21,17 +22,7 @@ class _SignUpPageState extends State<SignUpPage> {
 
   void _signUp() {
   if (_passwordController.text != _confirmPasswordController.text) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Passwords do not match',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        backgroundColor: Colors.red,
-        
-        duration: Duration(seconds: 2),
-      ),
-    );
+    showJevMessage(context, 'Passwords do not match', error: true);
     return; 
   }
 
@@ -50,17 +41,18 @@ class _SignUpPageState extends State<SignUpPage> {
             MaterialPageRoute(builder: (context) => Dashboard()),
           );
         }
+        if (state is AuthOtherUserData) {
+          askAboutOtherUserData(context, state.description);
+        }
         if (state is AuthError) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Sign Up failed: ${state.message}'),
-              duration: const Duration(seconds: 2),
-            ),
+          showJevMessage(
+            context,
+            'Sign Up failed: ${state.message}',
+            error: true,
           );
         }
       },
       child: Scaffold(
-        backgroundColor: const Color.fromARGB(255, 39, 36, 36),
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -70,63 +62,33 @@ class _SignUpPageState extends State<SignUpPage> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    const Icon(Icons.person_add_alt_1,
-                        size: 64, color: Color(0xFFB99750)),
+                    Icon(Icons.person_add_alt_1,
+                        size: 64, color: context.jevColors.accentText),
                     const SizedBox(height: 24),
-                    const Text(
-                      'Create Account',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontFamily: 'Main Font',
-                        fontWeight: FontWeight.bold,
-                        fontSize: 28,
-                      ),
-                    ),
+                    Text('Create Account', style: context.jevText.pageTitle),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Sign up to get started',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Main Font',
-                        fontSize: 16,
-                      ),
-                    ),
+                    Text('Sign up to get started', style: context.jevText.body),
                     const SizedBox(height: 32),
-                    BuildTextField(
+                    JevTextField(
                       label: 'Email',
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
                       hint: 'Enter your email',
                     ),
                     const SizedBox(height: 16.0),
-                    BuildTextField(
+                    JevTextField(
                       label: 'Password',
                       isPassword: true,
                       controller: _passwordController,
                       keyboardType: TextInputType.visiblePassword,
                       hint: 'Create a password',
-                      maxLines: 1,
-                      textStyle: const TextStyle(
-                        color: Colors.white,
-                        fontFamily: 'Main Font',
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
                     ),
                     const SizedBox(height: 16.0),
-                    BuildTextField(
+                    JevTextField(
                       label: 'Confirm Password',
                       isPassword: true,
                       controller: _confirmPasswordController,
                       hint: 'Re-enter your password',
-                      maxLines: 1,
-                      textStyle: const TextStyle(
-                        color: Colors.white,
-                        fontFamily: 'Main Font',
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
                     ),
                     const SizedBox(height: 16),
                     const SizedBox(height: 32.0),
@@ -134,25 +96,10 @@ class _SignUpPageState extends State<SignUpPage> {
                       width: double.infinity,
                       child: BlocBuilder<AuthBloc, AuthState>(
                         builder: (context, state) {
-                          return ElevatedButton(
-                            onPressed: state is AuthLoading ? null : _signUp,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFB99750),
-                              foregroundColor: Colors.white,
-                              textStyle: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontFamily: 'Main Font',
-                                fontSize: 18,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                            ),
-                            child: state is AuthLoading
-                                ? const CircularProgressIndicator(
-                                    color: Colors.white)
-                                : const Text('Sign Up'),
+                          return JevButton(
+                            label: 'Sign Up',
+                            loading: state is AuthLoading,
+                            onPressed: _signUp,
                           );
                         },
                       ),
@@ -166,14 +113,10 @@ class _SignUpPageState extends State<SignUpPage> {
                           ),
                         );
                       },
-                      child: const Text(
+                      child: Text(
                         'Already have an account? Login',
-                        style: TextStyle(
-                          color: Color(0xFFB99750),
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'Main Font',
-                          fontSize: 16,
-                        ),
+                        style: context.jevText.bodyStrong
+                            .copyWith(color: context.jevColors.accentText),
                       ),
                     ),
                     const SizedBox(height: 16.0),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:jevvels/widgets/build_text_field.dart';
+import 'package:jevvels/ui/ui.dart';
 
 typedef ShopChanged = void Function(String shopName);
 
@@ -15,20 +15,12 @@ class BuildShopSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BuildTextField(
+    return JevTextField(
       label: 'Store Name',
       controller: controller,
-      textStyle: const TextStyle(
-        color: Colors.white,
-        fontFamily: 'Main Font',
-        fontWeight: FontWeight.bold,
-      ),
       hint: 'Select or enter store name',
       onChanged: (val) {
         onShopChanged?.call(val);
-      },
-      onTap: () {
-        // TODO: integrate Google Places autocomplete picker
       },
     );
   }

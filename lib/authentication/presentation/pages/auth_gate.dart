@@ -5,6 +5,7 @@ import 'package:jevvels/authentication/presentation/bloc/auth_state.dart'
     as bloc_auth;
 import 'package:jevvels/authentication/presentation/pages/login_page.dart';
 import 'package:jevvels/src/pages/dashboard.dart';
+import 'package:jevvels/ui/ui.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -14,15 +15,18 @@ class AuthGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<AuthBloc, bloc_auth.AuthState>(
+      // Only picks the first page. The login page and the listener in main()
+      // move on from there; rebuilding would replace the login page mid-login.
+      buildWhen: (_, __) => false,
       builder: (context, state) {
         if (state is bloc_auth.AuthAuthenticated) {
           // ✅ Logged in → go through biometric gate
           return const BiometricProtectedDashboard();
-        } else if (state is bloc_auth.AuthLoading) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
         } else {
+          // The login ended by itself → ask for it again
+          if (state is bloc_auth.AuthUnauthenticated && state.expired) {
+            return const LoginPage(expired: true);
+          }
           // ❌ Not logged in → show read-only dashboard
           return const PublicDashboard();
         }
@@ -35,94 +39,18 @@ class PublicDashboard extends StatelessWidget {
   const PublicDashboard({super.key});
 
   Future<void> _showLoginDialog(BuildContext context) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (context) {
-      return Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        backgroundColor: const Color(0xFF0F0F0F), // Jevvels Deep Black
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Login Required',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Login to access your portfolio dashboard.',
-                style: TextStyle(
-                  color: Color(0xFFB8B8B8),
-                  fontSize: 15,
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Login Button (Gold)
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Color(0xFFF4D47E),
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text(
-                  'Login',
-                  style: TextStyle(
-                    color: Color(0xFF0F0F0F),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              // Not now button
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFFF4D47E)),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text(
-                  'Not Now',
-                  style: TextStyle(
-                    color: Color(0xFFF4D47E),
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-
-  if (result == true) {
+    final login = await showJevConfirm(
+      context,
+      title: 'Login Required',
+      message: 'Login to access your portfolio dashboard.',
+      confirmLabel: 'Login',
+      cancelLabel: 'Not Now',
+    );
+    if (!login || !context.mounted) return;
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const LoginPage()),
     );
   }
-}
-
 
   @override
   Widget build(BuildContext context) {

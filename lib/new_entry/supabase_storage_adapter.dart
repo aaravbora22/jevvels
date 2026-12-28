@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:powersync_attachments_helper/powersync_attachments_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:jevvels/powersync/local_account.dart';
+
 class SupabaseStorageAdapter extends AbstractRemoteStorageAdapter {
   final String bucket;
   SupabaseStorageAdapter(this.bucket);
@@ -16,6 +18,12 @@ class SupabaseStorageAdapter extends AbstractRemoteStorageAdapter {
     File file, {
     String mediaType = 'image/jpeg',
   }) async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (!localAccount.isOpenFor(userId)) {
+      // Signed out, or another user's photo: it waits for its own user
+      throw StateError('Not signed in; photo upload postponed');
+    }
+
     // supabase storage upload API returns void on success
     await Supabase.instance.client
         .storage

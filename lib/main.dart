@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:jevvels/src/pages/splash_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:jevvels/new_entry/supabase_powersync_images.dart';
+import 'package:jevvels/ui/ui.dart';
 
 import 'package:jevvels/authentication/data/datasources/supabase_auth_datasource.dart';
 import 'package:jevvels/authentication/data/repositories/auth_respository_impl.dart';
@@ -13,6 +15,12 @@ import 'package:jevvels/authentication/domain/usecases/sign_up.dart';
 import 'package:jevvels/authentication/domain/usecases/sign_out.dart';
 import 'package:jevvels/authentication/presentation/bloc/auth_bloc.dart';
 
+import 'package:jevvels/authentication/presentation/bloc/auth_state.dart'
+    as bloc_auth;
+import 'package:jevvels/authentication/presentation/pages/login_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'powersync/local_account.dart';
 import 'powersync/powersync_connector.dart';
 
 Future<void> main() async {
@@ -38,19 +46,27 @@ Future<void> main() async {
   // 4. Auth / connector wiring
   final auth = Supabase.instance.client.auth;
 
-  if (auth.currentUser != null) {
-    db.connect(connector: MyBackendConnector(db));
+  localAccount = LocalAccount(
+    db,
+    await SharedPreferences.getInstance(),
+    () => MyBackendConnector(db),
+  );
+
+  final user = auth.currentUser;
+  if (user != null && await localAccount.open(user.id) != null) {
+    // The app closed before this user was asked about the previous user's
+    // unsaved entries. Logging in again asks.
+    await signOutOfSupabase();
   }
 
   auth.onAuthStateChange.listen((data) async {
-    final event = data.event;
-
-    if (event == AuthChangeEvent.signedIn) {
-      db.connect(connector: MyBackendConnector(db));
-    } else if (event == AuthChangeEvent.signedOut) {
-      await db.disconnectAndClear();
+    final user = data.session?.user;
+    if (data.event == AuthChangeEvent.signedIn && user != null) {
+      await localAccount.open(user.id);
+    } else if (data.event == AuthChangeEvent.signedOut) {
+      await localAccount.close();
     }
-  });
+  }, onError: (Object e) => debugPrint('Login problem: $e'));
 
   // 5. Auth DI
   final datasource = SupabaseAuthDatasource();
@@ -58,6 +74,8 @@ Future<void> main() async {
   final signIn = SignIn(repository);
   final signUp = SignUp(repository);
   final signOut = SignOut(repository);
+
+  await JevThemeMode.instance.load();
 
   runApp(
     MyApp(
@@ -92,6 +110,8 @@ Future<void> cleanupOldAttachments() async {
 }
 
 class MyApp extends StatelessWidget {
+  static final _navigator = GlobalKey<NavigatorState>();
+
   final SignIn signIn;
   final SignUp signUp;
   final SignOut signOut;
@@ -108,6 +128,7 @@ class MyApp extends StatelessWidget {
     return MultiBlocProvider(
       providers: [
         BlocProvider<AuthBloc>(
+          lazy: false, // must notice a login that ends during the splash
           create: (_) => AuthBloc(
             signIn: signIn,
             signUp: signUp,
@@ -115,20 +136,36 @@ class MyApp extends StatelessWidget {
           ),
         ),
       ],
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: 'Jevvels',
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-          useMaterial3: true,
-          fontFamily: 'Main Font',
-          textTheme: const TextTheme(
-            bodyMedium: TextStyle(
-              fontWeight: FontWeight.w400,
+      child: ValueListenableBuilder<ThemeMode>(
+        valueListenable: JevThemeMode.instance,
+        builder: (context, mode, _) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'Jevvels',
+          navigatorKey: _navigator,
+          theme: jevTheme(Brightness.light),
+          darkTheme: jevTheme(Brightness.dark),
+          themeMode: mode,
+          // For pages without an app bar, which would set this itself
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: jevStatusBar(Theme.of(context).brightness),
+            // Whatever page is open, being logged out leads to the login page
+            child: BlocListener<AuthBloc, bloc_auth.AuthState>(
+              listenWhen: (_, state) => state is bloc_auth.AuthUnauthenticated,
+              listener: (_, state) =>
+                  _navigator.currentState?.pushAndRemoveUntil(
+                MaterialPageRoute(
+                  builder: (_) => LoginPage(
+                    expired:
+                        (state as bloc_auth.AuthUnauthenticated).expired,
+                  ),
+                ),
+                (route) => false,
+              ),
+              child: child!,
             ),
           ),
+          home: const JevvelsSplashScreen(),
         ),
-        home: const JevvelsSplashScreen(),
       ),
     );
   }

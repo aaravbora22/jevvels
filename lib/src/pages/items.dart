@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:jevvels/powersync/powersync_connector.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:jevvels/new_entry/utils/signed_url.dart';
+import 'package:jevvels/ui/ui.dart';
 
 class ItemsPage extends StatefulWidget {
   const ItemsPage({Key? key}) : super(key: key);
@@ -74,56 +75,6 @@ class _ItemsPageState extends State<ItemsPage> {
       final url = _getItemImageUrl(it['item_image_path'] as String?);
       print('🌐 imageUrl: $url');
     }
-  }
-
-  Future<void> _showImageDialog(String url) async {
-    await showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          backgroundColor: const Color(0xFF272424),
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 10, vertical: 24),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          contentPadding: const EdgeInsets.all(16),
-          content: SizedBox(
-            width: MediaQuery.of(context).size.width * 0.9,
-            height: MediaQuery.of(context).size.height * 0.7,
-            child: Column(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: InteractiveViewer(
-                      minScale: 0.5,
-                      maxScale: 4.0,
-                      child: Image.network(
-                        url,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text(
-                    'Close',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontFamily: 'Main Font',
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                )
-              ],
-            ),
-          ),
-        );
-      },
-    );
   }
 
   Future<void> _deleteItem(Map<String, dynamic> item) async {
@@ -248,32 +199,9 @@ class _ItemsPageState extends State<ItemsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF272424),
-      appBar: AppBar(
-        iconTheme: const IconThemeData(color: Color(0xFFB99750)),
-        title: const Text(
-          'Items',
-          style: TextStyle(
-            fontFamily: 'Main Font',
-            color: Color(0xFFB99750),
-            fontWeight: FontWeight.bold,
-            fontSize: 30,
-          ),
-        ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text('Items')),
       body: _items.isEmpty
-          ? const Center(
-              child: Text(
-                'No items found.',
-                style: TextStyle(
-                  color: Colors.white54,
-                  fontFamily: 'Main Font',
-                  fontSize: 20,
-                ),
-              ),
-            )
+          ? const JevEmptyState('No items found.')
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: _items.length,
@@ -297,136 +225,31 @@ class _ItemsPageState extends State<ItemsPage> {
                   );
                 }).toList();
 
-                final imageUrl =
-                    _getItemImageUrl(item['item_image_path'] as String?);
-
                 return GestureDetector(
                   onLongPress: () async {
-                    final confirm = await showDialog<bool>(
-                      context: context,
-                      builder: (context) => AlertDialog(
-                        backgroundColor: const Color(0xFF272424),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        title: const Text(
-                          'Delete Item',
-                          style: TextStyle(
-                            color: Color(0xFFB99750),
-                            fontFamily: 'Main Font',
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        content: const Text(
+                    final confirm = await showJevConfirm(
+                      context,
+                      title: 'Delete Item',
+                      message:
                           'Are you sure you want to delete this item and all its details? This cannot be undone.',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontFamily: 'Main Font',
-                          ),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, false),
-                            child: const Text(
-                              'Cancel',
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontFamily: 'Main Font',
-                              ),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.pop(context, true),
-                            child: const Text(
-                              'Delete',
-                              style: TextStyle(
-                                color: Color(0xFFB99750),
-                                fontFamily: 'Main Font',
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                      confirmLabel: 'Delete',
+                      danger: true,
                     );
-                    if (confirm == true) {
+                    if (confirm) {
                       await _deleteItem(item);
                     }
                   },
-                  child: Card(
-                    color: const Color(0xFF2C2B2B),
-                    elevation: 6,
-                    shadowColor: Colors.black.withOpacity(0.18),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: const BorderSide(
-                        color: Color(0xFFB99750),
-                        width: 1,
-                      ),
-                    ),
+                  child: JevCard(
                     margin: const EdgeInsets.only(bottom: 20),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
+                    child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // 🧺 Item image from Supabase
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: FutureBuilder<String?>(
-                              future: _getItemImageUrl(
-                                  item['item_image_path'] as String?),
-                              builder: (context, snapshot) {
-                                if (snapshot.connectionState ==
-                                    ConnectionState.waiting) {
-                                  return Container(
-                                    width: 90,
-                                    height: 90,
-                                    color: Colors.black26,
-                                  );
-                                }
-
-                                final url = snapshot.data;
-                                if (url == null) {
-                                  return Container(
-                                    width: 90,
-                                    height: 90,
-                                    color: Colors.black26,
-                                    child: const Icon(
-                                      Icons.image,
-                                      color: Colors.white38,
-                                      size: 40,
-                                    ),
-                                  );
-                                }
-
-                                return GestureDetector(
-                                  onTap: () {
-                                    _showImageDialog(url);
-                                  },
-                                  child: Image.network(
-                                    url,
-                                    width: 90,
-                                    height: 90,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) {
-                                      return Container(
-                                        width: 90,
-                                        height: 90,
-                                        color: Colors.black26,
-                                        child: const Icon(
-                                          Icons.broken_image,
-                                          color: Colors.white38,
-                                          size: 40,
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                );
-                              },
-                            ),
+                          JevPhotoThumb(
+                            url: _getItemImageUrl(
+                                item['item_image_path'] as String?),
+                            emptyIcon: Icons.image,
                           ),
-
                           const SizedBox(width: 18),
                           Expanded(
                             child: Column(
@@ -437,24 +260,23 @@ class _ItemsPageState extends State<ItemsPage> {
                                     Expanded(
                                       child: Text(
                                         item['category'] ?? 'Unknown Category',
-                                        style: const TextStyle(
-                                          fontFamily: 'Main Font',
-                                          color: Color(0xFFB99750),
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 22,
-                                        ),
+                                        style: context.jevText.title.copyWith(
+                                              color: context.jevColors.accentText),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    Text(
-                                      item['shop'] ?? 'Unknown Shop',
-                                      style: const TextStyle(
-                                        fontFamily: 'Main Font',
-                                        color: Colors.white54,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
+                                    ConstrainedBox(
+                                      constraints:
+                                          const BoxConstraints(maxWidth: 110),
+                                      child: Text(
+                                        item['shop'] ?? 'Unknown Shop',
+                                        style: context.jevText.small.copyWith(
+                                            color:
+                                                context.jevColors.textMuted),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
                                   ],
@@ -464,12 +286,7 @@ class _ItemsPageState extends State<ItemsPage> {
                                   children: [
                                     Text(
                                       'Total: ${totalWeight.toStringAsFixed(2)}g',
-                                      style: const TextStyle(
-                                        fontFamily: 'Main Font',
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
-                                      ),
+                                      style: context.jevText.bodyStrong,
                                     ),
                                   ],
                                 ),
@@ -491,15 +308,13 @@ class _ItemsPageState extends State<ItemsPage> {
                           ),
                         ],
                       ),
-                    ),
                   ),
                 );
               },
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: _fetchItems,
-        backgroundColor: const Color(0xFFB99750),
-        child: const Icon(Icons.refresh, color: Colors.black),
+        child: const Icon(Icons.refresh),
       ),
     );
   }
@@ -524,60 +339,19 @@ class _MetalChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(right: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: const Color(0xFF3A2F2F),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Color(0xFFB99750)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            metal.type.toUpperCase(),
-            style: const TextStyle(
-              color: Color(0xFFB99750),
-              fontFamily: 'Main Font',
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '${metal.percent.toStringAsFixed(1)}%',
-            style: const TextStyle(
-              color: Colors.white,
-              fontFamily: 'Main Font',
-              fontWeight: FontWeight.bold,
-              fontSize: 20,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '${metal.weight.toStringAsFixed(2)}g',
-            style: const TextStyle(
-              color: Colors.white,
-              fontFamily: 'Main Font',
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
-            ),
-          ),
-          if (metal.karat.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            Text(
-              '${metal.karat}K',
-              style: const TextStyle(
-                color: Colors.white,
-                fontFamily: 'Main Font',
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-              ),
-            ),
-          ]
-        ],
-      ),
+    final text = context.jevText;
+    return JevChip(
+      children: [
+        Text(
+          metal.type.toUpperCase(),
+          style:
+              text.bodyStrong.copyWith(color: context.jevColors.accentText),
+        ),
+        Text('${metal.percent.toStringAsFixed(1)}%', style: text.bodyStrong),
+        Text('${metal.weight.toStringAsFixed(2)}g', style: text.bodyStrong),
+        if (metal.karat.isNotEmpty)
+          Text('${metal.karat}K', style: text.bodyStrong),
+      ],
     );
   }
 }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:jevvels/new_entry/utils/input_decoration.dart';
-import 'package:jevvels/widgets/build_text_field.dart';
+import 'package:jevvels/ui/ui.dart';
 
 typedef CategoryChanged = void Function(
   String category,
@@ -32,34 +31,11 @@ class BuildCategorySection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Category',
-          style: TextStyle(
-            color: Colors.white,
-            fontFamily: 'Main Font',
-            fontWeight: FontWeight.bold,
-            fontSize: 24,
-          ),
-        ),
+        Text('Category', style: context.jevText.heading),
         const SizedBox(height: 5),
-        DropdownButtonFormField<String>(
+        JevDropdown(
           value: selectedCategory,
-          items: const ['Necklace', 'Ring', 'Bracelet', 'Earring', 'Other']
-              .map(
-                (cat) => DropdownMenuItem(
-                  value: cat,
-                  child: Text(cat),
-                ),
-              )
-              .toList(),
-          dropdownColor: const Color(0xFF2C2B2B),
-          iconEnabledColor: const Color(0xFFB99750),
-          decoration: customInputDecoration(),
-          style: const TextStyle(
-            color: Colors.white,
-            fontFamily: 'Main Font',
-            fontWeight: FontWeight.bold,
-          ),
+          options: const ['Necklace', 'Ring', 'Bracelet', 'Earring', 'Other'],
           onChanged: (value) {
             if (value == null) return;
 
@@ -76,7 +52,7 @@ class BuildCategorySection extends StatelessWidget {
         if (isOther)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: BuildTextField(
+            child: JevTextField(
               label: 'Custom Category',
               controller: customCategoryController,
               onChanged: (val) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:jevvels/widgets/build_text_field.dart';
+import 'package:jevvels/new_entry/utils/validators.dart';
+import 'package:jevvels/ui/ui.dart';
 
 typedef MetalsChanged = void Function(List<Map<String, dynamic>> metals);
 
@@ -82,36 +83,12 @@ class _BuildMetalsSectionState extends State<BuildMetalsSection> {
     }
   }
 
-  InputDecoration _dropdownDecoration() {
-    return InputDecoration(
-      filled: true,
-      fillColor: const Color(0xFF2C2B2B),
-      enabledBorder: OutlineInputBorder(
-        borderSide: const BorderSide(color: Color(0xFFB99750)),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderSide: const BorderSide(color: Color(0xFFB99750), width: 2),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Metals Used',
-          style: TextStyle(
-            color: Colors.white,
-            fontFamily: 'Main Font',
-            fontWeight: FontWeight.bold,
-            fontSize: 24,
-          ),
-        ),
+        Text('Metals Used', style: context.jevText.heading),
         const SizedBox(height: 10),
 
         ...metalEntries.asMap().entries.map((entry) {
@@ -125,59 +102,36 @@ class _BuildMetalsSectionState extends State<BuildMetalsSection> {
           final bool isKarat = metal["is_karat"] == true;
 
           return Column(
+            // Keeps each row's text with its own metal when a row is removed
+            key: ObjectKey(metal),
             children: [
               // Row 1: Metal + Weight
               Row(
                 children: [
                   // 🔹 Metal dropdown
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Metal',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontFamily: 'Main Font',
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        DropdownButtonFormField<String>(
-                          value: selectedMetal,
-                          dropdownColor: const Color(0xFF2C2B2B),
-                          decoration: _dropdownDecoration(),
-                          iconEnabledColor: const Color(0xFFB99750),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontFamily: 'Main Font',
-                            fontWeight: FontWeight.bold,
-                          ),
-                          items: _metalOptions
-                              .map(
-                                (m) => DropdownMenuItem(
-                                  value: m,
-                                  child: Text(m),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (val) {
-                            setState(() {
-                              metal["metal"] = val;
-                              _autoDetectMode(metal);
-                              _notifyParent();
-                            });
-                          },
-                        ),
-                      ],
+                    child: JevDropdown(
+                      label: 'Metal',
+                      value: selectedMetal,
+                      validator: (value) =>
+                          value == null ? 'Choose a metal' : null,
+                      options: _metalOptions,
+                      onChanged: (val) {
+                        setState(() {
+                          metal["metal"] = val;
+                          _autoDetectMode(metal);
+                          _notifyParent();
+                        });
+                      },
                     ),
                   ),
                   const SizedBox(width: 10),
                   // 🔹 Weight text field
                   Expanded(
-                    child: BuildTextField(
+                    child: JevTextField(
                       label: 'Weight (g)',
                       initialValue: metal["weight"],
+                      validator: validateWeight,
                       keyboardType: TextInputType.numberWithOptions(decimal: true),
                       onChanged: (v) {
                         metal["weight"] = v;
@@ -196,12 +150,9 @@ class _BuildMetalsSectionState extends State<BuildMetalsSection> {
                   // Mode selector (Karat / Purity)
                   DropdownButton<bool>(
                     value: isKarat,
-                    dropdownColor: const Color(0xFF2C2B2B),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontFamily: 'Main Font',
-                      fontWeight: FontWeight.bold,
-                    ),
+                    dropdownColor: context.jevColors.surface,
+                    iconEnabledColor: context.jevColors.accentText,
+                    style: context.jevText.body,
                     items: const [
                       DropdownMenuItem(value: true, child: Text("Karat")),
                       DropdownMenuItem(value: false, child: Text("Purity")),
@@ -220,61 +171,35 @@ class _BuildMetalsSectionState extends State<BuildMetalsSection> {
 
                   // Karat or Purity dropdown
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isKarat ? 'Karat' : 'Purity',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontFamily: 'Main Font',
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        DropdownButtonFormField<String>(
-                          value: isKarat ? metal["karat"] : metal["purity"],
-                          dropdownColor: const Color(0xFF2C2B2B),
-                          decoration: _dropdownDecoration(),
-                          iconEnabledColor: const Color(0xFFB99750),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontFamily: 'Main Font',
-                            fontWeight: FontWeight.bold,
-                          ),
-                          items: (isKarat ? _goldKaratOptions : _purityOptions)
-                              .map(
-                                (val) => DropdownMenuItem(
-                                  value: val,
-                                  child: Text(val),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (val) {
-                            setState(() {
-                              if (isKarat) {
-                                metal["karat"] = val;
-                              } else {
-                                metal["purity"] = val;
-                              }
-                              _notifyParent();
-                            });
-                          },
-                        ),
-                      ],
+                    child: JevDropdown(
+                      label: isKarat ? 'Karat' : 'Purity',
+                      value: isKarat ? metal["karat"] : metal["purity"],
+                      options: isKarat ? _goldKaratOptions : _purityOptions,
+                      onChanged: (val) {
+                        setState(() {
+                          if (isKarat) {
+                            metal["karat"] = val;
+                          } else {
+                            metal["purity"] = val;
+                          }
+                          _notifyParent();
+                        });
+                      },
                     ),
                   ),
 
-                  IconButton(
-                    icon: const Icon(Icons.remove_circle_outline,
-                        color: Colors.red),
-                    onPressed: () {
-                      setState(() {
-                        metalEntries.removeAt(index);
-                        _notifyParent();
-                      });
-                    },
-                  ),
+                  // An entry needs at least one metal
+                  if (metalEntries.length > 1)
+                    IconButton(
+                      icon: Icon(Icons.remove_circle_outline,
+                          color: context.jevColors.danger),
+                      onPressed: () {
+                        setState(() {
+                          metalEntries.removeAt(index);
+                          _notifyParent();
+                        });
+                      },
+                    ),
                 ],
               ),
 
@@ -296,15 +221,8 @@ class _BuildMetalsSectionState extends State<BuildMetalsSection> {
               _notifyParent();
             });
           },
-          icon: const Icon(Icons.add, color: Color(0xFFB99750)),
-          label: const Text(
-            "Add Metal",
-            style: TextStyle(
-              color: Color(0xFFB99750),
-              fontFamily: 'Main Font',
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          icon: const Icon(Icons.add),
+          label: const Text('Add Metal'),
         ),
       ],
     );

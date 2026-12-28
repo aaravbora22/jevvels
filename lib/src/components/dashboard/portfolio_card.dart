@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:jevvels/ui/ui.dart';
 
 class PortfolioCard extends StatefulWidget {
   const PortfolioCard({super.key});
@@ -233,122 +234,54 @@ for (final row in metalsCache) {
       return const Center(child: CircularProgressIndicator());
     }
     if (_error != null) {
-      return Center(
-          child: Text('Failed to load portfolio',
-              style: TextStyle(color: Colors.white)));
+      return const JevEmptyState('Failed to load portfolio');
     }
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0),
-      child: Container(
-        width: 300,
-        height: 200,
-        padding: const EdgeInsets.all(20.0),
-        decoration: const BoxDecoration(
-          borderRadius: BorderRadius.all(Radius.circular(20)),
-          color: Color(0xFFB99750),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+
+    final colors = context.jevColors;
+    final text = JevText(colors.onAccent);
+    Widget fitted(String value, TextStyle style) => FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, style: style),
+        );
+
+    return JevGoldCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Right Now.', style: text.heading),
+          fitted('₹${formatIndianNumber(currentValue)}', text.display),
+          const SizedBox(height: 20),
+          Text('Bought.', style: text.body),
+          fitted('₹${formatIndianNumber(boughtValue)}', text.heading),
+          const Spacer(),
+          for (final MapEntry(key: metal, value: percent)
+              in metalPercentages.entries)
             Align(
-              alignment: Alignment.topLeft,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Right Now.',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Main Font'),
-                  ),
-                  Text(
-                    // formatted with Indian commas and rupee symbol
-                    '₹${formatIndianNumber(currentValue, decimals: 2)}',
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 36,
-                        fontFamily: 'Main Font',
-                        fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(
-                    height: 20,
-                  ),
-                  const Text(
-                    'Bought.',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'Main Font'),
-                  ),
-                  Text(
-                    // formatted with Indian commas and rupee symbol
-                    '₹${formatIndianNumber(boughtValue, decimals: 2)}',
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontFamily: 'Main Font',
-                        fontWeight: FontWeight.bold),
-                  ),
-                ],
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text.rich(TextSpan(
+                  style: text.small,
+                  children: [
+                    TextSpan(text: metal, style: text.bodyStrong),
+                    TextSpan(
+                      text: ' ${percent.toStringAsFixed(1)}%',
+                      style: TextStyle(color: colors.onAccentStrong),
+                    ),
+                    TextSpan(
+                      text: metalValues[metal] == null
+                          ? ' --'
+                          : ' ₹${formatIndianNumber(metalValues[metal]!)}',
+                    ),
+                    TextSpan(
+                      text: ' (${formatIndianNumber(metalTotals[metal] ?? 0)}g)',
+                    ),
+                  ],
+                )),
               ),
             ),
-            const Spacer(),
-            Align(
-              alignment: Alignment.bottomRight,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: metalPercentages.entries.map((entry) {
-                  final metalKey = entry.key;
-                  final weight = metalTotals[metalKey] ?? 0.0;
-                  final metalVal = metalValues[metalKey];
-                  final metalValText =
-                      metalVal != null ? ' ₹${formatIndianNumber(metalVal, decimals: 2)}' : ' --';
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        metalKey,
-                        style: const TextStyle(
-                            fontFamily: 'Main Font',
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16),
-                      ),
-                      Text(
-                        ' ${entry.value.toStringAsFixed(1)}%',
-                        style: const TextStyle(
-                            color: Color(0xFF47143D),
-                            fontFamily: 'Main Font',
-                            fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        // use formatted currency
-                        metalValText,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontFamily: 'Main Font',
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14),
-                      ),
-                      Text(
-                        // formatted weight (commas applied if large)
-                        ' (${formatIndianNumber(weight, decimals: 2)}g)',
-                        style: const TextStyle(
-                            color: Colors.white70,
-                            fontFamily: 'Main Font',
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13),
-                      ),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
-          ],
-        ),
+        ],
       ),
     );
   }

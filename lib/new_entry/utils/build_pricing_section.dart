@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:jevvels/widgets/build_text_field.dart';
+import 'package:jevvels/ui/ui.dart';
 
 typedef PricingChanged = void Function(Map<String, dynamic> pricing);
 
@@ -33,19 +33,15 @@ class _BuildPricingSectionState extends State<BuildPricingSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Pricing Details',
-          style: TextStyle(
-              color: Colors.white, fontWeight: FontWeight.bold, fontSize: 24),
-        ),
+        Text('Pricing Details', style: context.jevText.heading),
         const SizedBox(height: 10),
         Row(
           children: [
             DropdownButton<String>(
               value: _currency,
-              dropdownColor: const Color(0xFF2C2B2B),
-              iconEnabledColor: const Color(0xFFB99750),
-              style: const TextStyle(color: Colors.white),
+              dropdownColor: context.jevColors.surface,
+              iconEnabledColor: context.jevColors.accentText,
+              style: context.jevText.body,
               items: _currencies
                   .map((cur) => DropdownMenuItem(
                         value: cur,
@@ -61,7 +57,7 @@ class _BuildPricingSectionState extends State<BuildPricingSection> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: BuildTextField(
+              child: JevTextField(
                 label: 'Total Price',
                 controller: priceController,
                       keyboardType: TextInputType.numberWithOptions(decimal: true),
@@ -72,14 +68,14 @@ class _BuildPricingSectionState extends State<BuildPricingSection> {
           ],
         ),
         const SizedBox(height: 10),
-        BuildTextField(
+        JevTextField(
           label: 'Making Cost (per gram)',
           controller: makingCostController,
                       keyboardType: TextInputType.numberWithOptions(decimal: true),
           onChanged: (_) => _notifyParent(),
         ),
         const SizedBox(height: 10),
-        BuildTextField(
+        JevTextField(
           label: 'Precious Metal/Diamond Rate (per gram)',
           controller: metalRateController,
           hint: '',

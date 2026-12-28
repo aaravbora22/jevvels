@@ -15,6 +15,17 @@ class SupabaseAuthDatasource {
 
 // sign out method to log out the user
   Future<void> signOut() async {
-    await _client.auth.signOut();
+    await signOutOfSupabase();
+  }
+}
+
+/// Ends the login on this phone, which also works without a connection.
+Future<void> signOutOfSupabase() async {
+  final auth = Supabase.instance.client.auth;
+  try {
+    await auth.signOut();
+  } catch (_) {
+    // The server couldn't be told, but this phone is logged out
+    if (auth.currentSession != null) rethrow;
   }
 }

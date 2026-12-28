@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:jevvels/src/components/dashboard/button.dart';
 import 'package:jevvels/src/components/dashboard/gold_card.dart';
 import 'package:jevvels/src/components/dashboard/trading_view_card.dart';
 import 'package:jevvels/src/components/dashboard/portfolio_card.dart';
+import 'package:jevvels/src/components/dashboard/rejected_changes_card.dart';
 import 'package:jevvels/new_entry/new_entry.dart';
 import 'package:jevvels/src/pages/bills.dart';
 import 'package:jevvels/src/pages/items.dart';
 import 'package:jevvels/src/pages/metals_page.dart';
 import 'package:jevvels/src/pages/settings.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
-import 'package:jevvels/src/components/dashboard/nav_item.dart';
+import 'package:jevvels/ui/ui.dart';
 
 class Dashboard extends StatefulWidget {
   const Dashboard({super.key});
@@ -31,43 +31,16 @@ class _DashboardState extends State<Dashboard> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      bottomNavigationBar: BottomAppBar(
-        color: const Color.fromARGB(255, 39, 36, 36),
-        elevation: 0,
-        child: SizedBox(
-          height: 55,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              NavItem(
-                icon: Icons.home_outlined,
-                label: 'Home',
-                onTap: () {},
-              ),
-              NavItem(
-                icon: Icons.add_outlined,
-                label: 'Add Entry',
-                onTap: () {
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(
-                        builder: (context) => const JewelryFormPage()),
-                  );
-                },
-              ),
-              NavItem(
-                icon: Icons.settings_outlined,
-                label: 'Settings',
-                onTap: () {
-                  Navigator.of(context).pushReplacement(
-                    MaterialPageRoute(builder: (context) => const Settings()),
-                  );
-                },
-              ),
-            ],
+      bottomNavigationBar: JevNavBar(
+        current: JevTab.home,
+        onSelected: (tab) => Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => tab == JevTab.addEntry
+                ? const JewelryFormPage()
+                : const Settings(),
           ),
         ),
       ),
-      backgroundColor: const Color.fromARGB(255, 39, 36, 36),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refreshDashboard,
@@ -76,32 +49,23 @@ class _DashboardState extends State<Dashboard> {
             child: Column(
               children: [
                 // App bar
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 30.0, vertical: 30),
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 30, vertical: 30),
                   child: Row(
                     children: [
+                      Text('Your', style: context.jevText.pageTitle),
+                      const SizedBox(width: 8),
                       Text(
-                        "Your",
-                        style: TextStyle(
-                          fontSize: 30,
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'Main Font',
-                        ),
-                      ),
-                      SizedBox(width: 8),
-                      Text(
-                        "Portfolio",
-                        style: TextStyle(
-                          fontSize: 36,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFFB99750),
-                          fontFamily: 'Main Font',
-                        ),
+                        'Portfolio',
+                        style: context.jevText.display
+                            .copyWith(color: context.jevColors.accentText),
                       ),
                     ],
                   ),
                 ),
+
+                const RejectedChangesCard(),
 
                 // Cards
                 SizedBox(
@@ -127,7 +91,7 @@ class _DashboardState extends State<Dashboard> {
                   children: [
                     IconButton(
                       icon:
-                          const Icon(Icons.arrow_back_ios, color: Colors.white),
+                          Icon(Icons.arrow_back_ios, color: context.jevColors.text),
                       onPressed: () {
                         _controller.previousPage(
                           duration: const Duration(milliseconds: 300),
@@ -138,16 +102,16 @@ class _DashboardState extends State<Dashboard> {
                     SmoothPageIndicator(
                       controller: _controller,
                       count: 3,
-                      effect: const WormEffect(
-                        dotColor: Colors.white38,
-                        activeDotColor: Color(0xFFB99750),
+                      effect: WormEffect(
+                        dotColor: context.jevColors.textMuted,
+                        activeDotColor: context.jevColors.accent,
                         dotHeight: 10,
                         dotWidth: 10,
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.arrow_forward_ios,
-                          color: Colors.white),
+                      icon: Icon(Icons.arrow_forward_ios,
+                          color: context.jevColors.text),
                       onPressed: () {
                         _controller.nextPage(
                           duration: const Duration(milliseconds: 300),
@@ -176,9 +140,9 @@ class _DashboardState extends State<Dashboard> {
                             runSpacing: spacing,
                             alignment: WrapAlignment.spaceAround,
                             children: [
-                              MyButton(
-                                iconImagePath: 'assets/icons/bill.png',
-                                buttonText: 'Bills',
+                              JevIconTile(
+                                iconPath: 'assets/icons/bill.png',
+                                label: 'Bills',
                                 onPressed: () {
                                   Navigator.push(
                                     context,
@@ -188,9 +152,9 @@ class _DashboardState extends State<Dashboard> {
                                   );
                                 },
                               ),
-                              MyButton(
-                                iconImagePath: 'assets/icons/items.png',
-                                buttonText: 'Items',
+                              JevIconTile(
+                                iconPath: 'assets/icons/items.png',
+                                label: 'Items',
                                 onPressed: () {
                                   Navigator.push(
                                     context,
@@ -200,9 +164,9 @@ class _DashboardState extends State<Dashboard> {
                                   );
                                 },
                               ),
-                              MyButton(
-                                iconImagePath: 'assets/icons/gold.png',
-                                buttonText: 'Metals',
+                              JevIconTile(
+                                iconPath: 'assets/icons/gold.png',
+                                label: 'Metals',
                                 onPressed: () {
                                   Navigator.of(context).pushReplacement(
                                     MaterialPageRoute(
@@ -220,9 +184,9 @@ class _DashboardState extends State<Dashboard> {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          MyButton(
-                            iconImagePath: 'assets/icons/bill.png',
-                            buttonText: 'Bills',
+                          JevIconTile(
+                            iconPath: 'assets/icons/bill.png',
+                            label: 'Bills',
                             onPressed: () {
                               Navigator.push(
                                 context,
@@ -231,9 +195,9 @@ class _DashboardState extends State<Dashboard> {
                               );
                             },
                           ),
-                          MyButton(
-                            iconImagePath: 'assets/icons/items.png',
-                            buttonText: 'Items',
+                          JevIconTile(
+                            iconPath: 'assets/icons/items.png',
+                            label: 'Items',
                             onPressed: () {
                               Navigator.push(
                                 context,
@@ -242,9 +206,9 @@ class _DashboardState extends State<Dashboard> {
                               );
                             },
                           ),
-                          MyButton(
-                            iconImagePath: 'assets/icons/gold.png',
-                            buttonText: 'Metals',
+                          JevIconTile(
+                            iconPath: 'assets/icons/gold.png',
+                            label: 'Metals',
                             onPressed: () {
                               Navigator.of(context).pushReplacement(
                                 MaterialPageRoute(

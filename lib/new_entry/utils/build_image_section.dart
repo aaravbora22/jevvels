@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:jevvels/ui/ui.dart';
 
 typedef ImagesChanged = void Function(File? billImage, File? itemImage);
 
@@ -55,15 +56,17 @@ class _BuildImageSectionState extends State<BuildImageSection> {
   }
 
   Widget _buildImageUploader(String label, bool isBill, File? image) {
+    final colors = context.jevColors;
+    final box = BoxDecoration(
+      color: colors.surface,
+      borderRadius: BorderRadius.circular(JevRadius.field),
+      border: Border.all(color: colors.accent),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: const TextStyle(
-                color: Colors.white,
-                fontFamily: 'Main Font',
-                fontWeight: FontWeight.bold,
-                fontSize: 24)),
+        Text(label, style: context.jevText.heading),
         const SizedBox(height: 5),
         Row(
           children: [
@@ -72,14 +75,10 @@ class _BuildImageSectionState extends State<BuildImageSection> {
                 onTap: () => pickImage(isBill, fromCamera: false),
                 child: Container(
                   height: 100,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2C2B2B),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFB99750)),
-                  ),
+                  decoration: box,
                   child: Center(
                     child: image == null
-                        ? const Icon(Icons.upload, color: Colors.white38)
+                        ? Icon(Icons.upload, color: colors.accentText)
                         : Image.file(image, fit: BoxFit.cover),
                   ),
                 ),
@@ -91,12 +90,8 @@ class _BuildImageSectionState extends State<BuildImageSection> {
               child: Container(
                 height: 100,
                 width: 60,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2C2B2B),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFB99750)),
-                ),
-                child: const Icon(Icons.camera_alt, color: Colors.white38),
+                decoration: box,
+                child: Icon(Icons.camera_alt, color: colors.accentText),
               ),
             ),
           ],

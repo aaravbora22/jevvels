@@ -41,6 +41,17 @@ final schema = Schema([
     Column.real('precious_metals_rate'),
   ]),
 
+  // Changes the server refused. Kept on this phone only, until the user
+  // retries or removes them.
+  const Table.localOnly('rejected_changes', [
+    Column.text('table_name'),
+    Column.text('row_id'),
+    Column.text('op'),
+    Column.text('data'),
+    Column.text('error_code'),
+    Column.integer('position'),
+  ]),
+
   // adds the local ‘attachments_queue’ table needed by the helper
   AttachmentsQueueTable(),
 ]);

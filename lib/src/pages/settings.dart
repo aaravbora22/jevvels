@@ -4,9 +4,10 @@ import 'package:jevvels/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:jevvels/authentication/presentation/bloc/auth_event.dart';
 import 'package:jevvels/authentication/presentation/bloc/auth_state.dart'
     as bloc_auth;
-import 'package:jevvels/authentication/presentation/pages/login_page.dart';
-import 'package:jevvels/powersync/powersync_connector.dart';
-import 'package:jevvels/src/components/dashboard/nav_item.dart';
+import 'package:jevvels/authentication/data/datasources/supabase_auth_datasource.dart';
+import 'package:jevvels/new_entry/supabase_powersync_images.dart';
+import 'package:jevvels/powersync/local_account.dart';
+import 'package:jevvels/ui/ui.dart';
 import 'package:jevvels/src/pages/dashboard.dart';
 import 'package:jevvels/new_entry/new_entry.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -33,86 +34,23 @@ class _SettingsState extends State<Settings> {
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   bool _biometricEnabled = false;
 
-  bool _deleting = false; 
+  bool _deleting = false;
+  bool _loggingOut = false;
 
   // Collaborators feature temporarily disabled.
   List<Map<String, String>> collaborators = [];
 
   Future<void> _confirmDeleteAccount() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        return Dialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          backgroundColor: const Color(0xFF272424),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Delete Account?',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'Main Font',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'This will permanently delete your Jevvels account and all portfolio entries linked to it. This action cannot be undone.',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontFamily: 'Main Font',
-                    fontWeight: FontWeight.bold
-                  ),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 12, horizontal: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () => Navigator.of(context).pop(true),
-                  child: const Text(
-                    'Delete permanently',
-                    style: TextStyle(
-                      fontFamily: 'Main Font',
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(
-                      color: Color(0xFFB99750),
-                      fontFamily: 'Main Font',
-                      fontWeight: FontWeight.bold
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    final confirm = await showJevConfirm(
+      context,
+      title: 'Delete Account?',
+      message:
+          'This will permanently delete your Jevvels account and all portfolio entries linked to it. This action cannot be undone.',
+      confirmLabel: 'Delete permanently',
+      danger: true,
     );
 
-    if (confirm == true) {
+    if (confirm) {
       await _deleteAccount();
     }
   }
@@ -132,25 +70,13 @@ class _SettingsState extends State<Settings> {
 
       // Optional: you can inspect response.data here
 
-      // Clear PowerSync local DB
-      await db.disconnectAndClear();
-
-      // Make sure the client is signed out
-      await Supabase.instance.client.auth.signOut();
-
-      if (!mounted) return;
-
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginPage()),
-        (route) => false,
-      );
+      // The account is gone, so its data goes too. Being signed out then
+      // leads to the login page.
+      await localAccount.clear();
+      await signOutOfSupabase();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to delete account: $e'),
-        ),
-      );
+      showJevMessage(context, 'Failed to delete account: $e', error: true);
     } finally {
       if (mounted) {
         setState(() {
@@ -199,12 +125,7 @@ class _SettingsState extends State<Settings> {
     final isDeviceSupported = await _localAuth.isDeviceSupported();
 
     if (!canCheckBiometrics || !isDeviceSupported) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content:
-              Text('Biometric authentication not available on this device.'),
-        ),
-      );
+      showJevMessage(context, 'Biometric authentication not available on this device.', error: true);
       // Make sure switch goes back to OFF
       setState(() {
         _biometricEnabled = false;
@@ -236,9 +157,7 @@ class _SettingsState extends State<Settings> {
       setState(() {
         _biometricEnabled = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not enable biometrics: $e')),
-      );
+      showJevMessage(context, 'Could not enable biometrics: $e', error: true);
     }
   }
 
@@ -259,34 +178,43 @@ class _SettingsState extends State<Settings> {
         setState(() {
           userName = newUsername;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Username updated!')),
-        );
+        showJevMessage(context, 'Username updated!');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Failed to update username.')),
-        );
+        showJevMessage(context, 'Failed to update username.', error: true);
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to update username: $e')),
-      );
+      showJevMessage(context, 'Failed to update username: $e', error: true);
     }
   }
 
-  // logout button pressed (uses AuthBloc if available, else fallback to Supabase)
   Future<void> logout() async {
+    if (_loggingOut) return;
+    setState(() => _loggingOut = true);
     try {
-      final bloc = BlocProvider.of<AuthBloc>(context, listen: false);
-      bloc.add(AuthSignOutRequested());
-    } catch (e) {
-      // fallback: direct supabase logout if bloc not available
-      Supabase.instance.client.auth.signOut();
-      await db.disconnectAndClear();
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (context) => const LoginPage()),
-        (route) => false,
+      final left = await localAccount.finishUploads(
+        retryPhotos: photoUploads.retryNow,
       );
+      if (!mounted) return;
+
+      if (!left.isEmpty) {
+        final confirm = await showJevConfirm(
+          context,
+          icon: Icons.warning_amber,
+          title: 'Not saved online',
+          message: 'You have ${left.description} saved only on this phone. '
+              'Logging out now will delete that for good.\n\n'
+              '${left.canUpload ? 'To keep it, stay logged in and connect to '
+                  'the internet.' : 'To keep it, stay logged in and review it '
+                  'on the Home page.'}',
+          confirmLabel: 'Log out anyway',
+          cancelLabel: 'Stay logged in',
+          danger: true,
+        );
+        if (!confirm || !mounted) return;
+      }
+      context.read<AuthBloc>().add(AuthSignOutRequested());
+    } finally {
+      if (mounted) setState(() => _loggingOut = false);
     }
   }
 
@@ -311,74 +239,22 @@ class _SettingsState extends State<Settings> {
   Widget build(BuildContext context) {
     return BlocListener<AuthBloc, bloc_auth.AuthState>(
       listener: (context, state) {
-        if (state is bloc_auth.AuthUnauthenticated) {
-          Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(builder: (context) => const LoginPage()),
-            (route) => false,
-          );
-        }
         if (state is bloc_auth.AuthError) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Logout failed: ${state.message}')),
-          );
+          showJevMessage(context, 'Logout failed: ${state.message}', error: true);
         }
       },
       child: Scaffold(
-        bottomNavigationBar: BottomAppBar(
-          color: const Color.fromARGB(255, 39, 36, 36),
-          elevation: 0,
-          child: SizedBox(
-            height: 55, // Set the actual height of the nav bar
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                NavItem(
-                  icon: Icons.home_outlined,
-                  label: 'Home',
-                  onTap: () {
-                    Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(builder: (context) => Dashboard()),
-                    );
-                  },
-                ),
-                NavItem(
-                  icon: Icons.add_outlined,
-                  label: 'Add Entry',
-                  onTap: () {
-                    Navigator.of(context).pushReplacement(MaterialPageRoute(
-                        builder: (context) => const JewelryFormPage()));
-                  },
-                ),
-                NavItem(
-                  icon: Icons.settings_outlined,
-                  label: 'Settings',
-                  onTap: () {},
-                ),
-              ],
+        bottomNavigationBar: JevNavBar(
+          current: JevTab.settings,
+          onSelected: (tab) => Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (_) => tab == JevTab.addEntry
+                  ? const JewelryFormPage()
+                  : const Dashboard(),
             ),
           ),
         ),
-        appBar: AppBar(
-          backgroundColor: const Color.fromARGB(255, 39, 36, 36),
-          elevation: 0,
-          title: const Text(
-            'Settings',
-            style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontFamily: 'Main Font',
-                fontSize: 30),
-          ),
-          actions: const [
-            // Light/Dark mode toggle (UI only)
-            Padding(
-              padding: EdgeInsets.only(right: 16),
-              child: Icon(Icons.brightness_6, color: Color(0xFFB99750)),
-            ),
-          ],
-          iconTheme: const IconThemeData(color: Color(0xFFB99750)),
-        ),
-        backgroundColor: const Color.fromARGB(255, 39, 36, 36),
+        appBar: AppBar(title: const Text('Settings')),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -388,101 +264,67 @@ class _SettingsState extends State<Settings> {
               Center(
                 child: Column(
                   children: [
-                    const CircleAvatar(
+                    CircleAvatar(
                       radius: 40,
-                      backgroundColor: Color(0xFFB99750),
-                      child: Icon(Icons.person, size: 40, color: Colors.white),
+                      backgroundColor: context.jevColors.accent,
+                      child: Icon(Icons.person,
+                          size: 40, color: context.jevColors.onAccent),
                     ),
                     const SizedBox(height: 12),
                     Text(userName.isNotEmpty ? userName : 'No username',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                            fontFamily: 'Main Font',
-                            fontSize: 22)),
+                        style: context.jevText.heading),
                     const SizedBox(height: 4),
-                    Text(userEmail,
-                        style: const TextStyle(
-                            color: Colors.white54,
-                            fontFamily: 'Main Font',
-                            fontSize: 14)),
+                    Text(
+                      userEmail,
+                      style: context.jevText.small
+                          .copyWith(color: context.jevColors.textMuted),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(height: 24),
               // Username section
-              const Text('Username',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      fontFamily: 'Main Font',
-                      fontSize: 18)),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
-                    child: TextField(
+                    child: JevTextField(
+                      label: 'Username',
                       controller: _usernameController,
-                      style: const TextStyle(
-                          color: Colors.white, fontFamily: 'Main Font'),
-                      decoration: const InputDecoration(
-                        hintText: 'Enter username',
-                        hintStyle: TextStyle(color: Colors.white38),
-                        enabledBorder: OutlineInputBorder(
-                          borderSide: BorderSide(color: Color(0xFFB99750)),
-                          borderRadius: BorderRadius.all(Radius.circular(10)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderSide:
-                              BorderSide(color: Color(0xFFB99750), width: 2),
-                          borderRadius: BorderRadius.all(Radius.circular(10)),
-                        ),
-                        filled: true,
-                        fillColor: Color(0xFF2C2B2B),
-                      ),
+                      hint: 'Enter username',
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.save, color: Color(0xFFB99750)),
+                    icon: const Icon(Icons.save),
                     onPressed: _saveUsername,
                   ),
                 ],
               ),
               const SizedBox(height: 32),
               // Portfolio section
-              const Text('Your Portfolio',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      fontFamily: 'Main Font',
-                      fontSize: 24)),
-              Card(
-                color: const Color(0xFF2C2B2B),
+              Text('Appearance', style: context.jevText.heading),
+              const SizedBox(height: 12),
+              const JevThemeModePicker(),
+              const SizedBox(height: 32),
+              Text('Your Portfolio', style: context.jevText.heading),
+              JevCard(
+                outlined: false,
                 margin: const EdgeInsets.symmetric(vertical: 12),
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
+                child: SizedBox(
+                  width: double.infinity,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          const Text('Portfolio Name',
-                              style: TextStyle(
-                                  color: Color(0xFFB99750),
-                                  fontWeight: FontWeight.bold,
-                                  fontFamily: 'Main Font',
-                                  fontSize: 20)),
-                          const SizedBox(width: 12),
-                        
-                        ],
+                      Text(
+                        'Portfolio Name',
+                        style: context.jevText.title
+                            .copyWith(color: context.jevColors.accentText),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                          'Owner: ${userName.isNotEmpty ? userName : 'No username'}',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontFamily: 'Main Font',
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16)),
+                        'Owner: ${userName.isNotEmpty ? userName : 'No username'}',
+                        style: context.jevText.body,
+                      ),
                     ],
                   ),
                 ),
@@ -527,106 +369,39 @@ class _SettingsState extends State<Settings> {
               const SizedBox(height: 32),
               */
               // Security section
-              const Text('Security',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      fontFamily: 'Main Font',
-                      fontSize: 24)),
-              Card(
-                color: const Color(0xFF2C2B2B),
-                margin: const EdgeInsets.symmetric(vertical: 12),
-                child: ListTile(
-                  leading: const Icon(Icons.security, color: Color(0xFFB99750)),
-                  title: const Text('Biometric Authentication',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontFamily: 'Main Font',
-                          fontWeight: FontWeight.bold)),
-                  subtitle: const Text(
-                      'Enable Biometric authentication, recommended for security',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'Main Font',
-                          fontSize: 12)),
-                  trailing: Switch(
-                    value: _biometricEnabled,
-                    onChanged: (val) {
-                      _toggleBiometric(
-                          val); // <- THIS triggers Face ID sheet when enabling
-                    },
-                    activeColor: const Color(0xFFB99750),
-                  ),
-                ),
+              const SizedBox(height: 20),
+              Text('Security', style: context.jevText.heading),
+              JevSwitchCard(
+                icon: Icons.lock_outline,
+                title: 'Biometric unlock',
+                subtitle: 'Ask for Face ID on opening',
+                value: _biometricEnabled,
+                onChanged: _toggleBiometric, // asks for Face ID
               ),
-
-              const SizedBox(height: 32),
+              const SizedBox(height: 20),
               // Logout button
               Center(
                 child: BlocBuilder<AuthBloc, bloc_auth.AuthState>(
                   builder: (context, state) {
-                    return ElevatedButton.icon(
-                      onPressed: state is bloc_auth.AuthLoading ? null : logout,
-                      icon: const Icon(Icons.logout),
-                      label: state is bloc_auth.AuthLoading
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : const Text('Logout'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
-                        foregroundColor: Colors.white,
-                        textStyle: const TextStyle(
-                            fontFamily: 'Main Font',
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 32, vertical: 14),
-                      ),
+                    return JevButton(
+                      label: 'Logout',
+                      icon: Icons.logout,
+                      kind: JevButtonKind.danger,
+                      loading:
+                          _loggingOut || state is bloc_auth.AuthLoading,
+                      onPressed: logout,
                     );
                   },
                 ),
               ),
               const SizedBox(height: 16),
               Center(
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.redAccent),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: TextButton.icon(
-                    onPressed: _deleting ? null : _confirmDeleteAccount,
-                    icon: const Icon(
-                      Icons.delete_forever,
-                      color: Colors.redAccent,
-                    ),
-                    label: _deleting
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.redAccent,
-                            ),
-                          )
-                        : const Text(
-                            'Delete account',
-                            style: TextStyle(
-                              color: Colors.redAccent,
-                              fontFamily: 'Main Font',
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                  ),
+                child: JevButton(
+                  label: 'Delete account',
+                  icon: Icons.delete_forever,
+                  kind: JevButtonKind.dangerOutlined,
+                  loading: _deleting,
+                  onPressed: _confirmDeleteAccount,
                 ),
               ),
             ],
