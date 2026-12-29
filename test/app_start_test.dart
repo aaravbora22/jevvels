@@ -11,6 +11,7 @@ import 'package:jevvels/authentication/presentation/pages/login_page.dart';
 import 'package:jevvels/main.dart';
 import 'package:jevvels/powersync/local_account.dart';
 import 'package:jevvels/powersync/powersync_connector.dart';
+import 'package:jevvels/src/server.dart';
 import 'package:jevvels/src/pages/dashboard.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -67,7 +68,7 @@ void main() {
       );
       db = await openTestDatabase(root);
       localAccount = LocalAccount(db, await SharedPreferences.getInstance(),
-          () => MyBackendConnector(db), () async {});
+          () => MyBackendConnector(db, Server.prototype), () async {});
     });
 
     /// Lets the database answer, then draws what it said.

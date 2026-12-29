@@ -74,6 +74,10 @@ flutter:
   assets:
     - assets/icons/
     - .env
+    # Prototype key, only packed into Jevvels v2
+    - path: .env.v2
+      flavors:
+        - v2
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

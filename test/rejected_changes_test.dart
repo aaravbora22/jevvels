@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jevvels/powersync/powersync_connector.dart';
+import 'package:jevvels/src/server.dart';
 import 'package:jevvels/powersync/rejected_changes.dart';
 import 'package:powersync/powersync.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -12,7 +13,7 @@ import 'support/test_database.dart';
 class _FakeServer extends MyBackendConnector {
   final saved = <String>[];
   bool offline = false;
-  _FakeServer(super.db);
+  _FakeServer(PowerSyncDatabase db) : super(db, Server.prototype);
 
   @override
   Future<void> sendChange(CrudEntry op) async {

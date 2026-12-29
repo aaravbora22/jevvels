@@ -20,6 +20,20 @@ the live server: editing these files changes nothing online.
 Each database change gets its own new file in `migrations/`. It is tested on the
 prototype first, then the same file is run on live before a release.
 
+## Two versions of the app
+
+| App | App ID | Server | Run it with |
+|---|---|---|---|
+| Jevvels | `com.vasskep.jevvel` | `jevvels_app` | `flutter run` |
+| Jevvels v2 | `com.vasskep.jevvel.v2` | `jevvels_prototype` | `flutter run --flavor v2` |
+
+Both come from the same code. `lib/src/server.dart` holds the addresses. The
+keys are in `.env` (live) and `.env.v2` (prototype), which are not in git; each
+has one line, `SUPABASE_ANON_KEY=...`, with the publishable or anon key.
+
+App Store builds never use `--flavor`. `ios/Flutter/check_version.sh` stops a
+build that mixes the two up.
+
 ## Not in these files
 
 - **The `delete-account` function.** The app calls it to delete an account, and

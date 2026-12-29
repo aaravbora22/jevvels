@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart' show debugPrint, protected;
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:powersync/powersync.dart';
 import 'package:path/path.dart';
@@ -8,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:jevvels/powersync/local_account.dart';
 import 'package:jevvels/powersync/rejected_changes.dart';
 import 'package:jevvels/powersync/schema.dart';
+import 'package:jevvels/src/server.dart';
 
 late final PowerSyncDatabase db;
 
@@ -21,8 +21,9 @@ final List<RegExp> fatalResponseCodes = [
 class MyBackendConnector extends PowerSyncBackendConnector {
   Future<void>? _refreshFuture;
   final PowerSyncDatabase db;
+  final Server server;
 
-  MyBackendConnector(this.db);
+  MyBackendConnector(this.db, this.server);
 
   @override
   Future<PowerSyncCredentials?> fetchCredentials() async {
@@ -37,12 +38,8 @@ class MyBackendConnector extends PowerSyncBackendConnector {
       return null;
     }
 
-    // POWERSYNC_ENDPOINT is already loaded in main.dart via dotenv
-    final endpoint = dotenv.env['POWERSYNC_ENDPOINT'] ??
-    'https://687b42e9084dcafd4bbe2461.powersync.journeyapps.com/sync';
-
     return PowerSyncCredentials(
-      endpoint: endpoint,
+      endpoint: server.powerSyncUrl,
       token: jwt,
     );
   }

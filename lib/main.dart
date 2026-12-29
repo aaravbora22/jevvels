@@ -5,6 +5,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:jevvels/src/app_lock.dart';
 import 'package:jevvels/src/metal_prices.dart';
 import 'package:jevvels/src/pages/splash_screen.dart';
+import 'package:jevvels/src/server.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:jevvels/new_entry/supabase_powersync_images.dart';
@@ -29,12 +30,13 @@ import 'powersync/powersync_connector.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 1. Load env
-  await dotenv.load(fileName: '.env');
+  // 1. Pick the live or the prototype server, and load its key
+  final server = Server.forFlavor(appFlavor);
+  await dotenv.load(fileName: server.keyFile);
 
   // 2. Init Supabase
   await Supabase.initialize(
-    url: dotenv.env['SUPABASE_URL']!,
+    url: server.supabaseUrl,
     anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
   );
 
@@ -48,7 +50,7 @@ Future<void> main() async {
   localAccount = LocalAccount(
     db,
     await SharedPreferences.getInstance(),
-    () => MyBackendConnector(db),
+    () => MyBackendConnector(db, server),
     photoUploads.deleteLocalPhotos,
   );
 
@@ -86,6 +88,7 @@ Future<void> main() async {
       signUp: signUp,
       signOut: signOut,
       resetPassword: resetPassword,
+      isPrototype: server.isPrototype,
     ),
   );
 }
@@ -98,12 +101,16 @@ class MyApp extends StatelessWidget {
   final SignOut signOut;
   final ResetPassword resetPassword;
 
+  /// Marks every screen, so test data is never mistaken for the real thing.
+  final bool isPrototype;
+
   const MyApp({
     super.key,
     required this.signIn,
     required this.signUp,
     required this.signOut,
     required this.resetPassword,
+    this.isPrototype = false,
   });
 
   static void _openLogin({bool expired = false}) =>
@@ -151,7 +158,13 @@ class MyApp extends StatelessWidget {
                 isLoggedIn: () =>
                     Supabase.instance.client.auth.currentSession != null,
                 onUsePassword: _openLogin,
-                child: child!,
+                child: isPrototype
+                    ? Banner(
+                        message: 'V2 TEST',
+                        location: BannerLocation.topEnd,
+                        child: child!,
+                      )
+                    : child!,
               ),
             ),
           ),

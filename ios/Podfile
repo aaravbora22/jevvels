@@ -8,6 +8,9 @@ project 'Runner', {
   'Debug' => :debug,
   'Profile' => :release,
   'Release' => :release,
+  'Debug-v2' => :debug,
+  'Profile-v2' => :release,
+  'Release-v2' => :release,
 }
 
 def flutter_root

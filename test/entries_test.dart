@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jevvels/powersync/entries.dart';
 import 'package:jevvels/powersync/powersync_connector.dart';
+import 'package:jevvels/src/server.dart';
 import 'package:powersync/powersync.dart';
 import 'package:powersync_attachments_helper/powersync_attachments_helper.dart';
 
@@ -22,7 +23,7 @@ const _tables = [
 class _FakeServer extends MyBackendConnector {
   final saved = <String, String>{}; // row id -> table
   int? dropAfter;
-  _FakeServer(super.db);
+  _FakeServer(PowerSyncDatabase db) : super(db, Server.prototype);
 
   @override
   Future<void> sendChange(CrudEntry op) async {
