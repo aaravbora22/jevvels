@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:jevvels/authentication/presentation/pages/auth_gate.dart';
+import 'package:jevvels/src/app_lock.dart';
 import 'package:jevvels/ui/ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class JevvelsSplashScreen extends StatefulWidget {
   const JevvelsSplashScreen({super.key});
@@ -15,10 +17,15 @@ class _JevvelsSplashScreenState extends State<JevvelsSplashScreen> {
     super.initState();
     Future.delayed(const Duration(seconds: 3), () {
       if (!mounted) return; // the login ended: already on the login page
+      if (Supabase.instance.client.auth.currentSession != null) {
+        AppLock.instance
+          ..lock()
+          ..unlock();
+      }
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => const AuthGate(), // ⬅️ Your widget here
+          builder: (context) => const AuthGate(),
         ),
       );
     });
@@ -42,18 +49,6 @@ class _JevvelsSplashScreenState extends State<JevvelsSplashScreen> {
           ],
         ),
       ),
-    );
-  }
-}
-
-// Example target page
-class HomePage extends StatelessWidget {
-  const HomePage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(child: Text("Home Page")),
     );
   }
 }

@@ -1,7 +1,5 @@
 abstract class AuthState {}
 
-class AuthInitial extends AuthState {}
-
 class AuthLoading extends AuthState {}
 
 class AuthAuthenticated extends AuthState {}
@@ -16,6 +14,11 @@ class AuthUnauthenticated extends AuthState {
 class AuthOtherUserData extends AuthState {
   final String description;
   AuthOtherUserData(this.description);
+}
+
+class AuthResetCodeSent extends AuthState {
+  final String email;
+  AuthResetCodeSent(this.email);
 }
 
 class AuthError extends AuthState {

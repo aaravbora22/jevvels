@@ -7,12 +7,11 @@ import 'package:jevvels/authentication/presentation/bloc/auth_state.dart'
 import 'package:jevvels/authentication/data/datasources/supabase_auth_datasource.dart';
 import 'package:jevvels/new_entry/supabase_powersync_images.dart';
 import 'package:jevvels/powersync/local_account.dart';
+import 'package:jevvels/src/app_lock.dart';
 import 'package:jevvels/ui/ui.dart';
 import 'package:jevvels/src/pages/dashboard.dart';
 import 'package:jevvels/new_entry/new_entry.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:local_auth/local_auth.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class Settings extends StatefulWidget {
   const Settings({
@@ -26,19 +25,10 @@ class Settings extends StatefulWidget {
 class _SettingsState extends State<Settings> {
   String userEmail = '';
   String userName = '';
-  String profileImageUrl = '';
   final TextEditingController _usernameController = TextEditingController();
-
-  // NEW:
-  final LocalAuthentication _localAuth = LocalAuthentication();
-  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
-  bool _biometricEnabled = false;
 
   bool _deleting = false;
   bool _loggingOut = false;
-
-  // Collaborators feature temporarily disabled.
-  List<Map<String, String>> collaborators = [];
 
   Future<void> _confirmDeleteAccount() async {
     final confirm = await showJevConfirm(
@@ -66,9 +56,7 @@ class _SettingsState extends State<Settings> {
       final functions = Supabase.instance.client.functions;
 
       // Call Edge Function instead of direct RPC
-      final response = await functions.invoke('delete-account');
-
-      // Optional: you can inspect response.data here
+      await functions.invoke('delete-account');
 
       // The account is gone, so its data goes too. Being signed out then
       // leads to the login page.
@@ -99,66 +87,20 @@ class _SettingsState extends State<Settings> {
       userName = '';
     }
     _usernameController.text = userName;
-
-    _loadBiometricPreference();
   }
 
-  Future<void> _loadBiometricPreference() async {
-    final saved = await _secureStorage.read(key: 'biometric_enabled');
-    setState(() {
-      _biometricEnabled = saved == 'true';
-    });
-  }
-
-  Future<void> _toggleBiometric(bool value) async {
-    // If turning OFF: just disable and save.
-    if (!value) {
-      setState(() {
-        _biometricEnabled = false;
-      });
-      await _secureStorage.write(key: 'biometric_enabled', value: 'false');
-      return;
-    }
-
-    // If turning ON: check device support first.
-    final canCheckBiometrics = await _localAuth.canCheckBiometrics;
-    final isDeviceSupported = await _localAuth.isDeviceSupported();
-
-    if (!canCheckBiometrics || !isDeviceSupported) {
-      showJevMessage(context, 'Biometric authentication not available on this device.', error: true);
-      // Make sure switch goes back to OFF
-      setState(() {
-        _biometricEnabled = false;
-      });
-      return;
-    }
-
+  Future<void> _toggleBiometric(bool on) async {
+    var problem = 'Face ID is not available on this device.';
+    var ok = false;
     try {
-      final didAuthenticate = await _localAuth.authenticate(
-        localizedReason: 'Enable Face ID to quickly unlock Jevvels.',
-        options: const AuthenticationOptions(
-          biometricOnly: true,
-          stickyAuth: false,
-          useErrorDialogs: true,
-        ),
-      );
-
-      if (didAuthenticate) {
-        setState(() {
-          _biometricEnabled = true;
-        });
-        await _secureStorage.write(key: 'biometric_enabled', value: 'true');
-      } else {
-        setState(() {
-          _biometricEnabled = false;
-        });
-      }
+      ok = await AppLock.instance.setEnabled(on);
+      problem = 'Face ID did not work. Try again.';
     } catch (e) {
-      setState(() {
-        _biometricEnabled = false;
-      });
-      showJevMessage(context, 'Could not enable biometrics: $e', error: true);
+      debugPrint('Could not change the Face ID setting: $e');
     }
+    if (!mounted) return;
+    setState(() {}); // the switch shows what was saved
+    if (!ok) showJevMessage(context, problem, error: true);
   }
 
   void _saveUsername() async {
@@ -174,6 +116,7 @@ class _SettingsState extends State<Settings> {
           },
         ),
       );
+      if (!mounted) return;
       if (response.user != null) {
         setState(() {
           userName = newUsername;
@@ -183,6 +126,7 @@ class _SettingsState extends State<Settings> {
         showJevMessage(context, 'Failed to update username.', error: true);
       }
     } catch (e) {
+      if (!mounted) return;
       showJevMessage(context, 'Failed to update username: $e', error: true);
     }
   }
@@ -217,23 +161,6 @@ class _SettingsState extends State<Settings> {
       if (mounted) setState(() => _loggingOut = false);
     }
   }
-
-  // void _changeRole(int index, String newRole) {
-  //   setState(() {
-  //     collaborators[index]['role'] = newRole;
-  //   });
-  // }
-
-  // void _addCollaborator() {
-  //   // Collaborator UI and logic temporarily disabled.
-  //   // Re-enable by restoring the original implementation.
-  // }
-
-  // void _removeCollaborator(int index) {
-  //   setState(() {
-  //     collaborators.removeAt(index);
-  //   });
-  // }
 
   @override
   Widget build(BuildContext context) {
@@ -301,81 +228,18 @@ class _SettingsState extends State<Settings> {
                 ],
               ),
               const SizedBox(height: 32),
-              // Portfolio section
+              // Appearance section
               Text('Appearance', style: context.jevText.heading),
               const SizedBox(height: 12),
               const JevThemeModePicker(),
               const SizedBox(height: 32),
-              Text('Your Portfolio', style: context.jevText.heading),
-              JevCard(
-                outlined: false,
-                margin: const EdgeInsets.symmetric(vertical: 12),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Portfolio Name',
-                        style: context.jevText.title
-                            .copyWith(color: context.jevColors.accentText),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Owner: ${userName.isNotEmpty ? userName : 'No username'}',
-                        style: context.jevText.body,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              // Collaborators section temporarily disabled.
-              /*
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Collaborators',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                          fontFamily: 'Main Font',
-                          fontSize: 24)),
-                  ElevatedButton.icon(
-                    onPressed: _addCollaborator,
-                    icon: const Icon(Icons.person_add, color: Colors.white),
-                    label: const Text('Add',
-                        style: TextStyle(
-                            color: Colors.white, fontFamily: 'Main Font')),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFB99750),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Card(
-                color: const Color(0xFF2C2B2B),
-                child: Column(
-                  children: [
-                    for (int i = 0; i < collaborators.length; i++)
-                      // Original collaborator list items commented out.
-                  ],
-                ),
-              ),
-              const SizedBox(height: 32),
-              */
               // Security section
-              const SizedBox(height: 20),
               Text('Security', style: context.jevText.heading),
               JevSwitchCard(
                 icon: Icons.lock_outline,
                 title: 'Biometric unlock',
-                subtitle: 'Ask for Face ID on opening',
-                value: _biometricEnabled,
+                subtitle: 'Ask for Face ID on opening or coming back',
+                value: AppLock.instance.enabled,
                 onChanged: _toggleBiometric, // asks for Face ID
               ),
               const SizedBox(height: 20),

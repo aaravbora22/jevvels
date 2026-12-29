@@ -17,6 +17,7 @@ class BuildNotesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return JevTextField(
       label: 'Notes',
+      optional: true,
       controller: controller,
       hint: 'Type anything you want us to remember about this entry',
       maxLines: 3,

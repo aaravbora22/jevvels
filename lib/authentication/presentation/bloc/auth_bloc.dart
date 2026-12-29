@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:jevvels/authentication/domain/usecases/reset_password.dart';
 import 'package:jevvels/authentication/domain/usecases/sign_in.dart';
 import 'package:jevvels/authentication/domain/usecases/sign_out.dart';
 import 'package:jevvels/authentication/domain/usecases/sign_up.dart';
@@ -14,9 +16,15 @@ class AuthBloc extends Bloc<AuthEvent, bloc_auth.AuthState> {
   final SignIn signIn;
   final SignUp signUp;
   final SignOut signOut;
+  final ResetPassword resetPassword;
   late final StreamSubscription<AuthState> _loginEvents;
 
-  AuthBloc({required this.signIn, required this.signUp, required this.signOut})
+  AuthBloc({
+    required this.signIn,
+    required this.signUp,
+    required this.signOut,
+    required this.resetPassword,
+  })
       : super(
           Supabase.instance.client.auth.currentSession != null
               ? bloc_auth.AuthAuthenticated()
@@ -79,6 +87,34 @@ class AuthBloc extends Bloc<AuthEvent, bloc_auth.AuthState> {
       }
     });
 
+    on<AuthResetCodeRequested>((event, emit) async {
+      emit(bloc_auth.AuthLoading());
+      try {
+        await resetPassword.sendCode(event.email);
+        emit(bloc_auth.AuthResetCodeSent(event.email));
+      } catch (e) {
+        emit(bloc_auth.AuthError(_resetProblem(e)));
+      }
+    });
+
+    on<AuthPasswordResetRequested>((event, emit) async {
+      emit(bloc_auth.AuthLoading());
+      try {
+        await resetPassword(event.email, event.code, event.newPassword);
+        emit(await _openAccount());
+      } catch (e) {
+        emit(bloc_auth.AuthError(_resetProblem(e)));
+      }
+    });
+
+    on<AuthResetCancelled>((event, emit) async {
+      try {
+        await resetPassword.cancel();
+      } catch (e) {
+        debugPrint('Could not cancel the password reset: $e');
+      }
+    });
+
     on<AuthSignOutRequested>((event, emit) async {
       emit(bloc_auth.AuthLoading());
       try {
@@ -99,6 +135,19 @@ class AuthBloc extends Bloc<AuthEvent, bloc_auth.AuthState> {
         ? bloc_auth.AuthAuthenticated()
         : bloc_auth.AuthOtherUserData(other.description);
   }
+
+  static String _resetProblem(Object e) => switch (e) {
+        AuthRetryableFetchException() =>
+          'No connection. Check your internet and try again.',
+        AuthException(code: 'otp_expired') =>
+          'That code is wrong or has expired. Check it, or send a new one.',
+        AuthException(code: 'same_password') =>
+          'That is your current password. Choose a different one.',
+        AuthException(statusCode: '429') =>
+          'Too many tries. Wait a while, then try again.',
+        AuthException() => e.message,
+        _ => 'Something went wrong. Try again.',
+      };
 
   @override
   Future<void> close() {

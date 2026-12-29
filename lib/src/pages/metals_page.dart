@@ -1,110 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:jevvels/src/holdings.dart';
+import 'package:jevvels/src/metal_prices.dart';
+import 'package:jevvels/src/metal_values.dart';
 import 'package:jevvels/src/pages/dashboard.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:jevvels/ui/ui.dart';
 
-class MetalsPage extends StatefulWidget {
+class MetalsPage extends StatelessWidget {
   const MetalsPage({super.key});
-
-  @override
-  State<MetalsPage> createState() => _MetalsPageState();
-}
-
-class _MetalsPageState extends State<MetalsPage> {
-  double makingCost = 0.0;
-  Map<String, List<double>> metalHistory = {};
-  Map<String, double> metalWeights = {};
-  Map<String, double> metalTodayPrices = {};
-  bool _loading = true;
-  String? _largestMetal;
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchData();
-  }
-
-  Future<void> _fetchData() async {
-    setState(() => _loading = true);
-
-    final pricingDetails = await Supabase.instance.client
-        .from('pricing_details')
-        .select('id, jewelry_item_id, making_cost');
-
-    final metals = await Supabase.instance.client
-        .from('metals')
-        .select('jewelry_item_id, type, weight');
-
-    double totalMakingCost = 0.0;
-    final weights = <String, double>{};
-
-    for (final pd in pricingDetails) {
-      if (pd['making_cost'] != null) {
-        final itemId = pd['jewelry_item_id'];
-        final itemMetals =
-            (metals as List).where((m) => m['jewelry_item_id'] == itemId);
-        double totalWeight = 0.0;
-        for (final m in itemMetals) {
-          if (m['weight'] != null) {
-            final w = (m['weight'] as num).toDouble();
-            totalWeight += w;
-            final type = m['type'].toString().toLowerCase();
-            weights[type] = (weights[type] ?? 0) + w;
-          }
-        }
-        totalMakingCost += (pd['making_cost'] as num).toDouble() * totalWeight;
-      }
-    }
-
-    String? largest;
-    double maxWeight = 0.0;
-    weights.forEach((k, v) {
-      if (v > maxWeight) {
-        maxWeight = v;
-        largest = k;
-      }
-    });
-
-    final today = DateTime.now();
-    final tenDaysAgo = today.subtract(const Duration(days: 10));
-    final metalsList = ['gold', 'silver', 'platinum', 'copper', 'zinc'];
-
-    final history = <String, List<double>>{};
-    final todayPrices = <String, double>{};
-
-    for (final metal in metalsList) {
-      final rows = await Supabase.instance.client
-          .from('metals_cache')
-          .select('price_in_inr, fetched_at')
-          .eq('metal', metal)
-          .gte('fetched_at', tenDaysAgo.toIso8601String().split('T')[0])
-          .order('fetched_at', ascending: true);
-
-      history[metal] = (rows as List)
-          .map<double>((row) => (row['price_in_inr'] as num).toDouble())
-          .toList();
-
-      final todayRow = (rows as List).lastWhere(
-        (row) => row['fetched_at']
-            .toString()
-            .startsWith(today.toIso8601String().split('T')[0]),
-        orElse: () => <String, dynamic>{},
-      );
-      todayPrices[metal] = todayRow.isNotEmpty
-          ? (todayRow['price_in_inr'] as num).toDouble()
-          : 0.0;
-    }
-
-    setState(() {
-      makingCost = totalMakingCost;
-      metalHistory = history;
-      metalWeights = weights;
-      metalTodayPrices = todayPrices;
-      _largestMetal = largest;
-      _loading = false;
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -122,48 +25,40 @@ class _MetalsPageState extends State<MetalsPage> {
           ),
         ],
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              color: context.jevColors.accentText,
-              backgroundColor: context.jevColors.surface,
-              onRefresh: _fetchData,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                children: [
-                  ..._buildMetalCards(),
-                  const SizedBox(height: 18),
-                  _MakingCostHeader(total: makingCost),
-                ],
-              ),
-            ),
+      body: HoldingsBuilder(
+        builder: (context, holdings, prices) => RefreshIndicator(
+          color: context.jevColors.accentText,
+          backgroundColor: context.jevColors.surface,
+          onRefresh: MetalPriceStore.instance.refresh,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              ..._buildMetalCards(holdings, prices),
+              const SizedBox(height: 18),
+              _MakingCostHeader(total: holdings.makingCost),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
-  List<Widget> _buildMetalCards() {
-    final order = [
-      if (_largestMetal != null) _largestMetal!,
-      ...metalHistory.keys.where((k) => k != _largestMetal)
+  List<Widget> _buildMetalCards(Holdings holdings, MetalPrices? prices) {
+    final metals = holdings
+        .totals(prices)
+        .entries
+        .where((m) => m.value.weight > 0)
+        .toList()
+      ..sort((a, b) => b.value.weight.compareTo(a.value.weight));
+    return [
+      for (final (i, MapEntry(key: metal, value: total)) in metals.indexed)
+        MetalCard(
+          metal: metal,
+          prices: prices?.history[metal] ?? const [],
+          total: total,
+          isLargest: i == 0,
+        ),
     ];
-
-    return order.where((metal) {
-      final key = metal.toLowerCase();
-      final weight = metalWeights[key] ?? 0.0;
-      return weight > 0;
-    }).map((metal) {
-      final key = metal.toLowerCase();
-      final prices = metalHistory[key] ?? const [];
-      final weight = metalWeights[key] ?? 0.0;
-      final todayPrice = metalTodayPrices[key] ?? 0.0;
-      final isLargest = key == _largestMetal;
-      return _MetalCard(
-        metal: key,
-        prices: prices,
-        weight: weight,
-        todayPrice: todayPrice,
-        isLargest: isLargest,
-      );
-    }).toList();
   }
 }
 
@@ -197,19 +92,18 @@ class _MakingCostHeader extends StatelessWidget {
 }
 
 //metal card
-class _MetalCard extends StatelessWidget {
-  const _MetalCard({
+class MetalCard extends StatelessWidget {
+  const MetalCard({
+    super.key,
     required this.metal,
     required this.prices,
-    required this.weight,
-    required this.todayPrice,
+    required this.total,
     required this.isLargest,
   });
 
   final String metal;
   final List<double> prices;
-  final double weight;
-  final double todayPrice;
+  final MetalTotal total;
   final bool isLargest;
 
   String get name => metal[0].toUpperCase() + metal.substring(1);
@@ -218,15 +112,18 @@ class _MetalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.jevColors;
     final text = context.jevText;
-    final value = '₹${(todayPrice * weight).toStringAsFixed(2)}';
-    final price = '₹${todayPrice.toStringAsFixed(2)}';
-
-    final priceChange = prices.isNotEmpty ? todayPrice - prices.first : 0.0;
-    final pctChange = prices.isNotEmpty && prices.first != 0
-        ? (priceChange / prices.first) * 100
-        : 0.0;
-    final change =
-        '${priceChange >= 0 ? '+' : ''}${pctChange.toStringAsFixed(2)}%';
+    final weight = '${total.weight.toStringAsFixed(2)} g';
+    final String value, price, change;
+    if (prices.isEmpty) {
+      (value, price, change) = ('No price yet', '', '');
+    } else {
+      final latest = prices.last;
+      final pct =
+          prices.first == 0 ? 0.0 : (latest / prices.first - 1) * 100;
+      value = '₹${total.value.toStringAsFixed(2)}';
+      price = '₹${latest.toStringAsFixed(2)}/g';
+      change = '${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(2)}%';
+    }
 
     if (isLargest) {
       // Sits straight on the page, larger than the others
@@ -241,7 +138,7 @@ class _MetalCard extends StatelessWidget {
                     style: text.heading.copyWith(color: colors.accentText)),
                 const SizedBox(width: 12),
                 JevChip(children: [
-                  Text('${weight.toStringAsFixed(2)} g', style: text.title),
+                  Text(weight, style: text.title),
                 ]),
               ],
             ),
@@ -251,8 +148,9 @@ class _MetalCard extends StatelessWidget {
               child: Text(value, style: text.display),
             ),
             const SizedBox(height: 6),
-            Text('$price  ($change)',
-                style: text.small.copyWith(color: colors.textMuted)),
+            if (prices.isNotEmpty)
+              Text('$price  ($change)',
+                  style: text.small.copyWith(color: colors.textMuted)),
             const SizedBox(height: 16),
             SizedBox(height: 200, child: _PriceChart(prices, lineWidth: 4)),
           ],
@@ -270,7 +168,7 @@ class _MetalCard extends StatelessWidget {
               Text(name,
                   style: text.subtitle.copyWith(color: colors.accentText)),
               const SizedBox(width: 8),
-              Text('${weight.toStringAsFixed(2)} g', style: text.bodyStrong),
+              Text(weight, style: text.bodyStrong),
               const Spacer(),
               Text(change,
                   style: text.small.copyWith(color: colors.textMuted)),
@@ -288,10 +186,7 @@ class _MetalCard extends StatelessWidget {
           const SizedBox(height: 10),
           SizedBox(
             height: 70,
-            child: _PriceChart(
-              [for (final price in prices) price * weight],
-              lineWidth: 3,
-            ),
+            child: _PriceChart(prices, lineWidth: 3),
           ),
         ],
       ),

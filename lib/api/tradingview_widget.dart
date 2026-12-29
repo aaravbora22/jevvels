@@ -53,12 +53,21 @@ String _tradingViewHtml(Brightness brightness) {
         overflow: hidden;
         background-color: $background;
       }
+      #offline { display: none; }
+      .offline #offline {
+        display: block;
+        padding: 40% 24px 0;
+        text-align: center;
+        font: 16px -apple-system, sans-serif;
+        color: ${dark ? '#BBBBBB' : '#555555'};
+      }
     </style>
   </head>
   <body>
+    <div id="offline">Connect to the internet to see the live chart</div>
     <div class="tradingview-widget-container" style="height:100%;width:100%">
       <div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div>
-      <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
+      <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async onerror="document.body.className = 'offline'">
       {
         "allow_symbol_change": true,
         "calendar": false,

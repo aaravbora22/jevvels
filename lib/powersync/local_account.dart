@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:powersync/powersync.dart';
 import 'package:powersync_attachments_helper/powersync_attachments_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,7 +43,10 @@ class LocalAccount {
   final SharedPreferences _prefs;
   final PowerSyncBackendConnector Function() _connector;
 
-  LocalAccount(this._db, this._prefs, this._connector);
+  /// Deletes the photo files, which are kept outside the database.
+  final Future<void> Function() _deletePhotos;
+
+  LocalAccount(this._db, this._prefs, this._connector, this._deletePhotos);
 
   static const _ownerKey = 'local_data_owner';
 
@@ -68,7 +72,7 @@ class LocalAccount {
         await _db.disconnect();
         final left = await unsaved();
         if (!left.isEmpty && !discardOther) return left;
-        await _db.disconnectAndClear();
+        await _deleteAll();
       }
 
       await _prefs.setString(_ownerKey, userId);
@@ -87,9 +91,18 @@ class LocalAccount {
   /// Deletes everything on this phone, saved online or not.
   Future<void> clear() => _oneAtATime(() async {
         _openUserId = null;
-        await _db.disconnectAndClear();
+        await _deleteAll();
         await _prefs.remove(_ownerKey);
       });
+
+  Future<void> _deleteAll() async {
+    await _db.disconnectAndClear();
+    try {
+      await _deletePhotos();
+    } catch (e) {
+      debugPrint('Could not delete photos from this phone: $e');
+    }
+  }
 
   Future<UnsavedData> unsaved() async {
     final waiting = await _db.getAll('SELECT data FROM ps_crud');
@@ -126,21 +139,29 @@ class LocalAccount {
     );
   }
 
-  /// Gives waiting changes up to [timeout] to upload, and returns what is
-  /// left. [retryPhotos] is called to nudge the photo queue.
+  /// Gives waiting changes up to [timeout] to upload, and photos of deleted
+  /// entries to be removed online. Returns what is left to upload. [retryPhotos] is called to nudge the photo queue.
   Future<UnsavedData> finishUploads({
     required void Function() retryPhotos,
     Duration timeout = const Duration(seconds: 10),
   }) async {
     final clock = Stopwatch()..start();
     var left = await unsaved();
-    if (left.photos > 0) retryPhotos();
-    while (left.canUpload && clock.elapsed < timeout) {
+    if (left.photos > 0 || await _deletingPhotos()) retryPhotos();
+    while ((left.canUpload || await _deletingPhotos()) &&
+        clock.elapsed < timeout) {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       left = await unsaved();
     }
     return left;
   }
+
+  Future<bool> _deletingPhotos() async =>
+      await _db.getOptional(
+        'SELECT 1 FROM attachments_queue WHERE state = ? LIMIT 1',
+        [AttachmentState.queuedDelete.index],
+      ) !=
+      null;
 
   Future<T> _oneAtATime<T>(Future<T> Function() action) {
     final result = _last.then((_) => action());

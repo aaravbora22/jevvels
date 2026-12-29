@@ -8,6 +8,8 @@ import 'package:powersync/powersync.dart';
 import 'package:powersync_attachments_helper/powersync_attachments_helper.dart';
 
 import 'package:jevvels/new_entry/supabase_storage_adapter.dart';
+import 'package:jevvels/powersync/entries.dart';
+import 'package:uuid/uuid.dart';
 
 /// The app's only photo upload queue. Started once in main(), so photos left
 /// over from an earlier session upload without opening the Add Entry page.
@@ -51,51 +53,74 @@ class AttachmentSyncQueue extends AbstractAttachmentQueue {
     }));
   }
 
-  /// Copies [picked] into the app's own storage and queues it for upload.
-  /// Returns the path the photo will have in the Supabase bucket.
-  Future<String> savePhoto(File picked, String id, String folder) async {
-    final remotePath = '$folder/$id.jpg';
-    final target = File(await getLocalUri(remotePath));
+  /// Copies [picked] into the app's own storage. It only uploads once it is
+  /// queued, which saving its entry does.
+  Future<EntryPhoto> keepPhoto(File picked, String folder) async {
+    final id = const Uuid().v4();
+    final path = '$folder/$id.jpg';
+    final target = File(await getLocalUri(path));
 
     await target.parent.create(recursive: true);
     await picked.copy(target.path);
-    await saveFile(id, await target.length(), folder: folder);
+    return (id: id, path: path);
+  }
 
-    return remotePath;
+  /// Removes a photo from this phone whose entry could not be saved.
+  Future<void> dropPhoto(EntryPhoto photo) async =>
+      localStorage.deleteFile(await getLocalUri(photo.path));
+
+  final _downloads = <String, Future<File>>{};
+  int _cleared = 0;
+
+  /// The photo stored at [remotePath] in the bucket. Downloads it the first
+  /// time and keeps it, so it also shows offline. Null when there is no photo;
+  /// throws when it isn't on this phone and can't be downloaded.
+  Future<File?> photoFile(String? remotePath) async {
+    if (remotePath == null || remotePath.isEmpty) return null;
+    if (remotePath.startsWith('/') || remotePath.split('/').contains('..')) {
+      throw ArgumentError('Not a photo path: $remotePath');
+    }
+    final file = File(await getLocalUri(remotePath));
+    if (await file.exists()) return file;
+    return _downloads[remotePath] ??= _download(remotePath, file)
+        .whenComplete(() {
+      // Not `=>`: that would return this same future and wait for itself
+      _downloads.remove(remotePath);
+    });
+  }
+
+  Future<File> _download(String remotePath, File target) async {
+    final cleared = _cleared;
+    final bytes = await remoteStorage
+        .downloadFile(remotePath)
+        .timeout(const Duration(minutes: 1));
+    if (cleared != _cleared) throw StateError('Logged out meanwhile');
+
+    // Renamed when complete, so a half-written photo is never shown
+    await target.parent.create(recursive: true);
+    final part = await File('${target.path}.part').writeAsBytes(bytes);
+    return part.rename(target.path);
+  }
+
+  /// Deletes every photo from this phone, not from the bucket.
+  Future<void> deleteLocalPhotos() async {
+    _cleared++;
+    for (final folder in const [billsFolder, itemsFolder]) {
+      final dir = Directory('${await getStorageDirectory()}/$folder');
+      if (await dir.exists()) await dir.delete(recursive: true);
+      await dir.create(recursive: true);
+    }
   }
 
   @override
-  Future<Attachment> saveFile(
-    String fileId,
-    int size, {
-    String mediaType = 'image/jpeg',
-    String folder = itemsFolder,
-  }) {
-    final path = '$folder/$fileId.jpg';
-
-    return attachmentsService.saveAttachment(Attachment(
-      id: fileId,
-      filename: path, // key in the Supabase bucket
-      localUri: path, // relative path under attachments/
-      state: AttachmentState.queuedUpload.index,
-      mediaType: mediaType,
-      size: size,
-    ));
-  }
+  Future<Attachment> saveFile(String fileId, int size) =>
+      throw UnsupportedError('saveEntry queues photos');
 
   @override
-  Future<Attachment> deleteFile(String fileId, {String folder = itemsFolder}) {
-    final path = '$folder/$fileId.jpg';
+  Future<Attachment> deleteFile(String fileId) =>
+      throw UnsupportedError('deleteEntry queues photos');
 
-    return attachmentsService.saveAttachment(Attachment(
-      id: fileId,
-      filename: path,
-      localUri: path,
-      state: AttachmentState.queuedDelete.index,
-    ));
-  }
-
-  /// Upload-only: photos are never queued for download, so there is nothing
+  /// Photos are never queued for download, so there is nothing
   /// to watch.
   @override
   StreamSubscription<void> watchIds({String fileExtension = 'jpg'}) {

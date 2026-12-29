@@ -20,4 +20,14 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<void> signOut() async {
     await datasource.signOut();
   }
+
+  @override
+  Future<void> sendResetCode(String email) => datasource.sendResetCode(email);
+
+  @override
+  Future<void> resetPassword(String email, String code, String newPassword) =>
+      datasource.resetPassword(email, code, newPassword);
+
+  @override
+  Future<void> cancelReset() => datasource.cancelReset();
 }

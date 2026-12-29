@@ -17,6 +17,31 @@ class SupabaseAuthDatasource {
   Future<void> signOut() async {
     await signOutOfSupabase();
   }
+
+  /// Whose code was accepted while the new password is still to be set. A code
+  /// works once, so another try with a better password must not send it again.
+  String? _resetting;
+
+  Future<void> sendResetCode(String email) =>
+      _client.auth.resetPasswordForEmail(email);
+
+  Future<void> resetPassword(
+      String email, String code, String newPassword) async {
+    if (_resetting != email) {
+      await _client.auth
+          .verifyOTP(email: email, token: code, type: OtpType.recovery);
+      _resetting = email;
+    }
+    await _client.auth.updateUser(UserAttributes(password: newPassword));
+    _resetting = null;
+  }
+
+  /// An accepted code logs in, so giving up after that logs out again.
+  Future<void> cancelReset() async {
+    if (_resetting == null) return;
+    _resetting = null;
+    await signOutOfSupabase();
+  }
 }
 
 /// Ends the login on this phone, which also works without a connection.

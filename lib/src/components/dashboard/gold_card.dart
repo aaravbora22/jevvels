@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:jevvels/src/metal_prices.dart';
 import 'package:jevvels/ui/ui.dart';
 
 class GoldPriceCard extends StatefulWidget {
@@ -10,64 +10,26 @@ class GoldPriceCard extends StatefulWidget {
 }
 
 class _GoldPriceCardState extends State<GoldPriceCard> {
-  Map<String, double>? metals;
-  DateTime? updatedDate;
-  bool _loading = true;
-  String? _error;
-
   @override
   void initState() {
     super.initState();
-    _fetchMetals();
+    MetalPriceStore.instance.refresh();
   }
-
-Future<void> _fetchMetals() async {
-  try {
-    final data = await Supabase.instance.client
-        .from('metals_cache')
-        .select('metal, price_in_inr, fetched_at')
-        .order('fetched_at', ascending: false);   // ← newest first
-
-    final metalsMap = <String, double>{};
-
-    // Pick ONLY the latest value for each metal
-    for (final row in data) {
-      final metal = row['metal'].toString();
-      final price = (row['price_in_inr'] as num).toDouble();
-
-      // only take first (latest) value per metal
-      if (!metalsMap.containsKey(metal)) {
-        metalsMap[metal] = price;
-      }
-    }
-
-    final DateTime latestFetchedAt = data.isNotEmpty
-        ? DateTime.parse(data.first['fetched_at'].toString())
-        : DateTime.now();
-
-    setState(() {
-      metals = metalsMap;
-      updatedDate = latestFetchedAt;
-      _loading = false;
-    });
-
-  } catch (e) {
-    setState(() {
-      _error = e.toString();
-      _loading = false;
-    });
-  }
-}
-
 
   @override
-  Widget build(BuildContext context) {
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: MetalPriceStore.instance,
+        builder: (context, _) => _card(context),
+      );
+
+  Widget _card(BuildContext context) {
+    final prices = MetalPriceStore.instance.value;
+    if (prices == null) {
+      return MetalPriceStore.instance.failed
+          ? const JevEmptyState('Connect to the internet to get metal prices')
+          : const Center(child: CircularProgressIndicator());
     }
-    if (_error != null) {
-      return const JevEmptyState('Failed to load metal prices');
-    }
+    final latest = prices.latest;
     final onGold = context.jevColors.onAccent;
     return JevGoldCard(
       child: Column(
@@ -81,16 +43,16 @@ Future<void> _fetchMetals() async {
             ),
           ),
           const SizedBox(height: 10),
-          _buildMetalRow('Gold', metals?['gold']),
-          _buildMetalRow('Silver', metals?['silver']),
-          _buildMetalRow('Platinum', metals?['platinum']),
-          _buildMetalRow('Copper', metals?['copper']),
-          _buildMetalRow('Zinc', metals?['zinc']),
+          _buildMetalRow('Gold', latest['gold']),
+          _buildMetalRow('Silver', latest['silver']),
+          _buildMetalRow('Platinum', latest['platinum']),
+          _buildMetalRow('Copper', latest['copper']),
+          _buildMetalRow('Zinc', latest['zinc']),
           const Spacer(),
           Align(
             alignment: Alignment.bottomRight,
             child: Text(
-              'Updated • ${updatedDate?.toLocal().toString().split(' ')[0] ?? ''}',
+              'Updated • ${prices.date}',
               style: context.jevText.body.copyWith(color: onGold),
             ),
           ),

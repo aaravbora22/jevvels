@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:jevvels/src/app_lock.dart';
+import 'package:jevvels/src/metal_prices.dart';
 import 'package:jevvels/src/pages/splash_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -10,6 +12,7 @@ import 'package:jevvels/ui/ui.dart';
 
 import 'package:jevvels/authentication/data/datasources/supabase_auth_datasource.dart';
 import 'package:jevvels/authentication/data/repositories/auth_respository_impl.dart';
+import 'package:jevvels/authentication/domain/usecases/reset_password.dart';
 import 'package:jevvels/authentication/domain/usecases/sign_in.dart';
 import 'package:jevvels/authentication/domain/usecases/sign_up.dart';
 import 'package:jevvels/authentication/domain/usecases/sign_out.dart';
@@ -39,10 +42,6 @@ Future<void> main() async {
   await openPowerSyncDatabase();
   startPhotoUploads(db);
 
-  // // 🔥 One-time: wipe old attachment queue rows
-  // await db.execute('DELETE FROM attachments_queue');
-  // print('✅ attachments_queue cleared');
-
   // 4. Auth / connector wiring
   final auth = Supabase.instance.client.auth;
 
@@ -50,6 +49,7 @@ Future<void> main() async {
     db,
     await SharedPreferences.getInstance(),
     () => MyBackendConnector(db),
+    photoUploads.deleteLocalPhotos,
   );
 
   final user = auth.currentUser;
@@ -74,39 +74,20 @@ Future<void> main() async {
   final signIn = SignIn(repository);
   final signUp = SignUp(repository);
   final signOut = SignOut(repository);
+  final resetPassword = ResetPassword(repository);
 
   await JevThemeMode.instance.load();
+  await MetalPriceStore.instance.load();
+  await AppLock.instance.load();
 
   runApp(
     MyApp(
       signIn: signIn,
       signUp: signUp,
       signOut: signOut,
+      resetPassword: resetPassword,
     ),
   );
-}
-
-
-/// 🔧 One-time cleanup of stale attachment rows that used old filenames
-Future<void> cleanupOldAttachments() async {
-  // Optional: inspect what's there before deleting
-  final rows = await db.execute(
-    'SELECT id, filename, state FROM attachments_queue',
-  );
-  for (final row in rows) {
-    print(
-      '🧹 attachments_queue row -> '
-      'id=${row['id']}, filename=${row['filename']}, state=${row['state']}',
-    );
-  }
-
-  // ✅ Delete only "old-style" filenames (no bills/ or items/ prefix)
-  await db.execute(
-    "DELETE FROM attachments_queue "
-    "WHERE filename NOT LIKE 'bills/%' AND filename NOT LIKE 'items/%'",
-  );
-
-  print('✅ Cleanup complete: removed old attachment queue entries');
 }
 
 class MyApp extends StatelessWidget {
@@ -115,13 +96,21 @@ class MyApp extends StatelessWidget {
   final SignIn signIn;
   final SignUp signUp;
   final SignOut signOut;
+  final ResetPassword resetPassword;
 
   const MyApp({
     super.key,
     required this.signIn,
     required this.signUp,
     required this.signOut,
+    required this.resetPassword,
   });
+
+  static void _openLogin({bool expired = false}) =>
+      _navigator.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => LoginPage(expired: expired)),
+        (route) => false,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -133,6 +122,7 @@ class MyApp extends StatelessWidget {
             signIn: signIn,
             signUp: signUp,
             signOut: signOut,
+            resetPassword: resetPassword,
           ),
         ),
       ],
@@ -151,17 +141,18 @@ class MyApp extends StatelessWidget {
             // Whatever page is open, being logged out leads to the login page
             child: BlocListener<AuthBloc, bloc_auth.AuthState>(
               listenWhen: (_, state) => state is bloc_auth.AuthUnauthenticated,
-              listener: (_, state) =>
-                  _navigator.currentState?.pushAndRemoveUntil(
-                MaterialPageRoute(
-                  builder: (_) => LoginPage(
-                    expired:
-                        (state as bloc_auth.AuthUnauthenticated).expired,
-                  ),
-                ),
-                (route) => false,
+              listener: (_, state) {
+                AppLock.instance.release(); // nothing left to protect
+                _openLogin(
+                    expired: (state as bloc_auth.AuthUnauthenticated).expired);
+              },
+              child: AppLockGate(
+                lock: AppLock.instance,
+                isLoggedIn: () =>
+                    Supabase.instance.client.auth.currentSession != null,
+                onUsePassword: _openLogin,
+                child: child!,
               ),
-              child: child!,
             ),
           ),
           home: const JevvelsSplashScreen(),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:jevvels/new_entry/utils/validators.dart';
 import 'package:jevvels/ui/ui.dart';
 
 typedef CategoryChanged = void Function(
@@ -54,6 +55,7 @@ class BuildCategorySection extends StatelessWidget {
             padding: const EdgeInsets.only(top: 10),
             child: JevTextField(
               label: 'Custom Category',
+              validator: validateRequired,
               controller: customCategoryController,
               onChanged: (val) {
                 // selectedCategory is "Other" here

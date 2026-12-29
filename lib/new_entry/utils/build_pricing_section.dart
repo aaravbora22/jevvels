@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:jevvels/new_entry/utils/validators.dart';
 import 'package:jevvels/ui/ui.dart';
 
 typedef PricingChanged = void Function(Map<String, dynamic> pricing);
@@ -60,7 +61,9 @@ class _BuildPricingSectionState extends State<BuildPricingSection> {
               child: JevTextField(
                 label: 'Total Price',
                 controller: priceController,
-                      keyboardType: TextInputType.numberWithOptions(decimal: true),
+          isNumber: true,
+          optional: true,
+          validator: validateOptionalAmount,
                 hint: 'Amount Paid',
                 onChanged: (_) => _notifyParent(),
               ),
@@ -71,7 +74,9 @@ class _BuildPricingSectionState extends State<BuildPricingSection> {
         JevTextField(
           label: 'Making Cost (per gram)',
           controller: makingCostController,
-                      keyboardType: TextInputType.numberWithOptions(decimal: true),
+          isNumber: true,
+          optional: true,
+          validator: validateOptionalAmount,
           onChanged: (_) => _notifyParent(),
         ),
         const SizedBox(height: 10),
@@ -79,7 +84,9 @@ class _BuildPricingSectionState extends State<BuildPricingSection> {
           label: 'Precious Metal/Diamond Rate (per gram)',
           controller: metalRateController,
           hint: '',
-                      keyboardType: TextInputType.numberWithOptions(decimal: true),
+          isNumber: true,
+          optional: true,
+          validator: validateOptionalAmount,
           onChanged: (_) => _notifyParent(),
         ),
       ],

@@ -1,15 +1,18 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import 'colors.dart';
 
 /// A small photo that opens full size when tapped.
 class JevPhotoThumb extends StatelessWidget {
-  final Future<String?> url;
+  /// Null when there is no photo, an error when it can't be loaded.
+  final Future<File?> photo;
 
   /// Shown when there is no photo.
   final IconData emptyIcon;
 
-  const JevPhotoThumb({super.key, required this.url, required this.emptyIcon});
+  const JevPhotoThumb({super.key, required this.photo, required this.emptyIcon});
 
   static const _size = 90.0;
 
@@ -27,19 +30,25 @@ class JevPhotoThumb extends StatelessWidget {
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
-      child: FutureBuilder<String?>(
-        future: url,
+      child: FutureBuilder<File?>(
+        future: photo,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return box();
-          final url = snapshot.data;
-          if (url == null) return box(emptyIcon);
+          if (snapshot.hasError) return box(Icons.cloud_off);
+          final photo = snapshot.data;
+          if (photo == null) {
+            return snapshot.connectionState == ConnectionState.waiting
+                ? box()
+                : box(emptyIcon);
+          }
 
           return GestureDetector(
-            onTap: () => _showFullPhoto(context, url),
-            child: Image.network(
-              url,
+            onTap: () => _showFullPhoto(context, photo),
+            child: Image.file(
+              photo,
               width: _size,
               height: _size,
+              cacheWidth:
+                  (_size * 2 * MediaQuery.devicePixelRatioOf(context)).round(),
               fit: BoxFit.cover,
               frameBuilder: (_, photo, frame, wasReady) =>
                   frame == null && !wasReady ? box() : photo,
@@ -52,7 +61,7 @@ class JevPhotoThumb extends StatelessWidget {
   }
 }
 
-Future<void> _showFullPhoto(BuildContext context, String url) {
+Future<void> _showFullPhoto(BuildContext context, File photo) {
   final screen = MediaQuery.sizeOf(context);
   return showDialog<void>(
     context: context,
@@ -71,7 +80,7 @@ Future<void> _showFullPhoto(BuildContext context, String url) {
                   child: InteractiveViewer(
                     minScale: 0.5,
                     maxScale: 4,
-                    child: Image.network(url, fit: BoxFit.contain),
+                    child: Image.file(photo, fit: BoxFit.contain),
                   ),
                 ),
               ),

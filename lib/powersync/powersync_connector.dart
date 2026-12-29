@@ -29,8 +29,11 @@ class MyBackendConnector extends PowerSyncBackendConnector {
     // Wait for any in-progress refresh
     await _refreshFuture;
 
-    final jwt = Supabase.instance.client.auth.currentSession?.accessToken;
-    if (jwt == null) {
+    final session = Supabase.instance.client.auth.currentSession;
+    final jwt = session?.accessToken;
+    // Another user can be logged in for a moment, before their account is
+    // opened. Their entries must not sync into this user's data.
+    if (jwt == null || !localAccount.isOpenFor(session?.user.id)) {
       return null;
     }
 
@@ -120,9 +123,7 @@ class MyBackendConnector extends PowerSyncBackendConnector {
 
 Future<String> getDatabasePath() async {
   final dir = await getApplicationSupportDirectory();
-  final path = join(dir.path, 'powersync-VOOO.db');
-  print('Database path: $path');
-  return path;
+  return join(dir.path, 'powersync-VOOO.db');
 }
 
 Future<void> openPowerSyncDatabase() async {

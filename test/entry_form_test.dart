@@ -2,13 +2,73 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jevvels/new_entry/new_entry.dart';
 import 'package:jevvels/new_entry/utils/validators.dart';
+import 'package:jevvels/ui/ui.dart';
 
 void main() {
   test('weights must be numbers above zero', () {
-    expect(validateWeight('12.5'), isNull);
-    for (final bad in [null, '', ' ', 'abc', '1,5', '0', '-2', 'Infinity']) {
+    for (final (text, value) in [('12.5', 12.5), ('12,5', 12.5), (' 3 ', 3)]) {
+      expect(validateWeight(text), isNull, reason: text);
+      expect(parseWeight(text), value);
+    }
+    for (final bad in [null, '', ' ', 'abc', '1.2.3', '1,2,3', '.', '0', '-2',
+        'Infinity', '9' * 400]) {
       expect(validateWeight(bad), isNotNull, reason: '$bad');
     }
+  });
+
+  test('prices may be empty, but not nonsense', () {
+    for (final (text, value) in [
+      (null, null),
+      ('', null),
+      ('  ', null),
+      ('0', 0),
+      ('4500', 4500),
+      ('4500.50', 4500.5),
+      ('4500,5', 4500.5),
+      ('45,000', 45000),
+      ('1,50,000', 150000),
+      ('1,50,000.75', 150000.75),
+      ('150,000', 150000),
+      ('1,234,567', 1234567),
+    ]) {
+      expect(validateOptionalAmount(text), isNull, reason: '$text');
+      expect(parseAmount(text), value, reason: '$text');
+    }
+    for (final bad in ['abc', '1.2.3', '1,2,3', '-5', '.', ',', 'NaN']) {
+      expect(validateOptionalAmount(bad), isNotNull, reason: bad);
+    }
+  });
+
+  testWidgets('only what is needed is required', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: JewelryFormPage()));
+    final form = tester.state<FormState>(find.byType(Form));
+    form.validate();
+    await tester.pump();
+    expect(find.text('Choose a metal'), findsOneWidget);
+    expect(find.text('Required'), findsNWidgets(2)); // both weights
+    expect(find.textContaining('Optional'), findsNWidgets(5));
+  });
+
+  testWidgets('"Other" needs a name, and letters are ignored in prices',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: JewelryFormPage()));
+    Finder field(String label) => find.descendant(
+        of: find.ancestor(
+            of: find.textContaining(label),
+            matching: find.byType(JevTextField)),
+        matching: find.byType(TextFormField));
+
+    await tester.tap(find.text('Necklace'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Other').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Custom Category'), '  ');
+    await tester.enterText(field('Total Price'), '\u20B945,000 only');
+    tester.state<FormState>(find.byType(Form)).validate();
+    await tester.pump();
+
+    expect(find.text('Required'), findsNWidgets(3));
+    expect(find.text('45,000'), findsOneWidget);
   });
 
   testWidgets('saving without a metal scrolls back and marks it',

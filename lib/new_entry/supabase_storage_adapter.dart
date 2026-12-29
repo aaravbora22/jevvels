@@ -12,17 +12,22 @@ class SupabaseStorageAdapter extends AbstractRemoteStorageAdapter {
   /// Uploads run one at a time, so a stalled one must not block the rest.
   static const _uploadTimeout = Duration(minutes: 2);
 
+  void _checkSignedIn() {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (!localAccount.isOpenFor(userId)) {
+      // Signed out, or another user's photo: it waits for its own user.
+      // Deleting would even seem to work, as the server just skips the file.
+      throw StateError('Not signed in; photo change postponed');
+    }
+  }
+
   @override
   Future<void> uploadFile(
     String filename,
     File file, {
     String mediaType = 'image/jpeg',
   }) async {
-    final userId = Supabase.instance.client.auth.currentUser?.id;
-    if (!localAccount.isOpenFor(userId)) {
-      // Signed out, or another user's photo: it waits for its own user
-      throw StateError('Not signed in; photo upload postponed');
-    }
+    _checkSignedIn();
 
     // supabase storage upload API returns void on success
     await Supabase.instance.client
@@ -38,6 +43,8 @@ class SupabaseStorageAdapter extends AbstractRemoteStorageAdapter {
 
   @override
   Future<void> deleteFile(String filename) async {
+    _checkSignedIn();
+
     // supabase storage remove API takes a list of paths
     await Supabase.instance.client
         .storage

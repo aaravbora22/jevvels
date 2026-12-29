@@ -132,7 +132,7 @@ class _BuildMetalsSectionState extends State<BuildMetalsSection> {
                       label: 'Weight (g)',
                       initialValue: metal["weight"],
                       validator: validateWeight,
-                      keyboardType: TextInputType.numberWithOptions(decimal: true),
+                      isNumber: true,
                       onChanged: (v) {
                         metal["weight"] = v;
                         _notifyParent();

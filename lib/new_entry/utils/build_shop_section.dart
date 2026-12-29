@@ -17,8 +17,9 @@ class BuildShopSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return JevTextField(
       label: 'Store Name',
+      optional: true,
       controller: controller,
-      hint: 'Select or enter store name',
+      hint: 'Enter store name',
       onChanged: (val) {
         onShopChanged?.call(val);
       },

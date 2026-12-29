@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jevvels/powersync/entries.dart';
 import 'package:jevvels/powersync/local_account.dart';
 import 'package:powersync/powersync.dart';
 import 'package:powersync_attachments_helper/powersync_attachments_helper.dart';
@@ -27,9 +29,13 @@ void _tests() {
   late SharedPreferences prefs;
   late LocalAccount account;
 
-  LocalAccount restart() => LocalAccount(db, prefs, _FakeConnector.new);
+  late int photosDeleted;
+
+  LocalAccount restart() => LocalAccount(
+      db, prefs, _FakeConnector.new, () async => photosDeleted++);
 
   setUp(() async {
+    photosDeleted = 0;
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     root = await Directory.systemTemp.createTemp('jevvels_account_test');
@@ -65,6 +71,7 @@ void _tests() {
     await account.close();
 
     expect(await items(), 1);
+    expect(photosDeleted, 0);
     expect(account.owner, 'aarav');
     expect(account.isOpenFor('aarav'), isFalse, reason: 'no uploads now');
 
@@ -83,6 +90,7 @@ void _tests() {
 
     expect(await items(), 0);
     expect((await account.unsaved()).isEmpty, isTrue);
+    expect(photosDeleted, 1);
     expect(account.owner, isNull);
   });
 
@@ -93,11 +101,13 @@ void _tests() {
 
     final left = await account.open('someone');
     expect(left!.description, '1 entry');
+    expect(photosDeleted, 0);
     expect(await items(), 1);
     expect(account.owner, 'aarav');
     expect(account.isOpenFor('someone'), isFalse);
 
     expect(await account.open('someone', discardOther: true), isNull);
+    expect(photosDeleted, 1);
     expect(await items(), 0);
     expect(account.owner, 'someone');
   });
@@ -152,5 +162,21 @@ void _tests() {
     });
     final done = await account.finishUploads(retryPhotos: () {});
     expect(done.isEmpty, isTrue);
+  });
+
+  test('logging out waits for photos of deleted entries, without a warning',
+      () async {
+    await queuePhoto(db, AttachmentState.queuedDelete,
+        (id: 'p', path: 'items/p.jpg'));
+    expect((await account.unsaved()).isEmpty, isTrue);
+
+    var retried = false;
+    final left = await account.finishUploads(retryPhotos: () {
+      retried = true;
+      Timer(const Duration(milliseconds: 400),
+          () => db.execute('DELETE FROM attachments_queue'));
+    });
+    expect([retried, left.isEmpty], [true, true]);
+    expect(await db.getAll('SELECT * FROM attachments_queue'), isEmpty);
   });
 }

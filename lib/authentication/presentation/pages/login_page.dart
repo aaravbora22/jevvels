@@ -4,6 +4,7 @@ import 'package:jevvels/authentication/presentation/bloc/auth_bloc.dart';
 import 'package:jevvels/authentication/presentation/bloc/auth_event.dart';
 import 'package:jevvels/authentication/presentation/bloc/auth_state.dart';
 import 'package:jevvels/authentication/presentation/pages/other_user_data.dart';
+import 'package:jevvels/authentication/presentation/pages/reset_password_page.dart';
 import 'package:jevvels/authentication/presentation/pages/sign_up_page.dart';
 import 'package:jevvels/src/pages/dashboard.dart';
 import 'package:jevvels/ui/ui.dart';
@@ -86,7 +87,23 @@ class _LoginPageState extends State<LoginPage> {
                       keyboardType: TextInputType.visiblePassword,
                       hint: 'Enter your password',
                     ),
-                    const SizedBox(height: 32.0),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (_) => ResetPasswordPage(
+                                email: _emailController.text.trim()),
+                          ),
+                        ),
+                        child: Text(
+                          'Forgot password?',
+                          style: context.jevText.small
+                              .copyWith(color: context.jevColors.accentText),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16.0),
                     SizedBox(
                       width: double.infinity,
                       child: BlocBuilder<AuthBloc, AuthState>(

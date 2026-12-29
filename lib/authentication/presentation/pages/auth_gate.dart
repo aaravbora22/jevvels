@@ -6,8 +6,6 @@ import 'package:jevvels/authentication/presentation/bloc/auth_state.dart'
 import 'package:jevvels/authentication/presentation/pages/login_page.dart';
 import 'package:jevvels/src/pages/dashboard.dart';
 import 'package:jevvels/ui/ui.dart';
-import 'package:local_auth/local_auth.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
@@ -20,8 +18,7 @@ class AuthGate extends StatelessWidget {
       buildWhen: (_, __) => false,
       builder: (context, state) {
         if (state is bloc_auth.AuthAuthenticated) {
-          // ✅ Logged in → go through biometric gate
-          return const BiometricProtectedDashboard();
+          return const Dashboard(); // under AppLockGate, if that is on
         } else {
           // The login ended by itself → ask for it again
           if (state is bloc_auth.AuthUnauthenticated && state.expired) {
@@ -71,82 +68,3 @@ class PublicDashboard extends StatelessWidget {
   }
 }
 
-
-class BiometricProtectedDashboard extends StatefulWidget {
-  const BiometricProtectedDashboard({super.key});
-
-  @override
-  State<BiometricProtectedDashboard> createState() =>
-      _BiometricProtectedDashboardState();
-}
-
-class _BiometricProtectedDashboardState
-    extends State<BiometricProtectedDashboard> {
-  final LocalAuthentication _localAuth = LocalAuthentication();
-  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
-
-  bool _checking = true; // while we’re deciding what to do
-
-  @override
-  void initState() {
-    super.initState();
-    _runBiometricCheck();
-  }
-
-  Future<void> _runBiometricCheck() async {
-    try {
-      final enabled =
-          await _secureStorage.read(key: 'biometric_enabled') == 'true';
-
-      if (!enabled) {
-        if (!mounted) return;
-        setState(() {
-          _checking = false; // no biometric → just show Dashboard
-        });
-        return;
-      }
-
-      final ok = await _localAuth.authenticate(
-        localizedReason: 'Unlock Jevvels with Face ID',
-        options: const AuthenticationOptions(
-          biometricOnly: true,
-          useErrorDialogs: true,
-          stickyAuth: false,
-        ),
-      );
-
-      if (!mounted) return;
-
-      if (ok) {
-        setState(() {
-          _checking = false; // passed Face ID
-        });
-      } else {
-        _requirePasswordLogin(); // failed or cancelled
-      }
-    } catch (e) {
-      if (!mounted) return;
-      // Fail closed: if the check can't run, require the password instead.
-      debugPrint('Biometric check failed: $e');
-      _requirePasswordLogin();
-    }
-  }
-
-  void _requirePasswordLogin() {
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginPage()),
-      (route) => false,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_checking) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    return const Dashboard();
-  }
-}

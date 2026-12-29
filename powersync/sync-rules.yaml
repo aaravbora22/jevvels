@@ -1,0 +1,22 @@
+# The live PowerSync sync rules, copied on 2026-12-29.
+# Changing this file changes nothing online: deploy it in the PowerSync dashboard.
+bucket_definitions:
+  global:
+    data:
+      - select * from categories
+      - select * from shops
+      - select * from bill_images
+      - select * from item_images
+  by_user:
+    parameters: SELECT request.user_id() AS user_id
+    data:
+      - select * from jewelry_items where user_id = bucket.user_id
+  by_jewelry:
+    parameters: SELECT id as jewelry_item_id from jewelry_items WHERE user_id = request.user_id()
+    data:
+      - select id, jewelry_item_id, type, weight, karat, purity, user_id
+        from metals
+        where jewelry_item_id = bucket.jewelry_item_id
+      - select id, jewelry_item_id, total_price, making_cost, precious_metals_rate
+        from pricing_details
+        where jewelry_item_id = bucket.jewelry_item_id
