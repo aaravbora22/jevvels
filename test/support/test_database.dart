@@ -3,7 +3,7 @@
 import 'dart:ffi';
 import 'dart:io';
 
-import 'package:jevvels/powersync/schema.dart';
+import 'package:jevvels/core/database/schema.dart';
 import 'package:powersync/powersync.dart';
 import 'package:powersync/sqlite3_common.dart';
 import 'package:powersync/sqlite_async.dart';

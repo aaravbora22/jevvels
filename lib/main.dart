@@ -2,30 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:jevvels/src/app_lock.dart';
-import 'package:jevvels/src/metal_prices.dart';
-import 'package:jevvels/src/pages/splash_screen.dart';
-import 'package:jevvels/src/server.dart';
+import 'package:jevvels/features/app_lock/app_lock.dart';
+import 'package:jevvels/features/metals/data/metal_prices.dart';
+import 'package:jevvels/features/auth/presentation/pages/splash_screen.dart';
+import 'package:jevvels/core/config/server.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:jevvels/new_entry/supabase_powersync_images.dart';
-import 'package:jevvels/ui/ui.dart';
+import 'package:jevvels/features/entries/data/photo_uploads.dart';
+import 'package:jevvels/core/ui/ui.dart';
 
-import 'package:jevvels/authentication/data/datasources/supabase_auth_datasource.dart';
-import 'package:jevvels/authentication/data/repositories/auth_respository_impl.dart';
-import 'package:jevvels/authentication/domain/usecases/reset_password.dart';
-import 'package:jevvels/authentication/domain/usecases/sign_in.dart';
-import 'package:jevvels/authentication/domain/usecases/sign_up.dart';
-import 'package:jevvels/authentication/domain/usecases/sign_out.dart';
-import 'package:jevvels/authentication/presentation/bloc/auth_bloc.dart';
+import 'package:jevvels/features/auth/data/datasources/supabase_auth_datasource.dart';
+import 'package:jevvels/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:jevvels/features/auth/domain/usecases/reset_password.dart';
+import 'package:jevvels/features/auth/domain/usecases/sign_in.dart';
+import 'package:jevvels/features/auth/domain/usecases/sign_up.dart';
+import 'package:jevvels/features/auth/domain/usecases/sign_out.dart';
+import 'package:jevvels/features/auth/presentation/bloc/auth_bloc.dart';
 
-import 'package:jevvels/authentication/presentation/bloc/auth_state.dart'
+import 'package:jevvels/features/auth/presentation/bloc/auth_state.dart'
     as bloc_auth;
-import 'package:jevvels/authentication/presentation/pages/login_page.dart';
+import 'package:jevvels/features/auth/presentation/pages/login_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'powersync/local_account.dart';
-import 'powersync/powersync_connector.dart';
+import 'package:jevvels/core/database/local_account.dart';
+import 'package:jevvels/core/database/powersync_connector.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -80,6 +80,7 @@ Future<void> main() async {
 
   await JevThemeMode.instance.load();
   await MetalPriceStore.instance.load();
+  MetalPriceStore.instance.keepLive();
   await AppLock.instance.load();
 
   runApp(

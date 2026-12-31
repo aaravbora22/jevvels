@@ -20,6 +20,13 @@ the live server: editing these files changes nothing online.
 Each database change gets its own new file in `migrations/`. It is tested on the
 prototype first, then the same file is run on live before a release.
 
+## Metal prices
+
+The server asks gold-api.com for prices every 30 seconds and puts them in
+`live_metal_prices`, which keeps the last hour. Phones only read that table, so
+more users never means more requests to gold-api.com. `metal_prices_usd` gets
+one price a day, kept for good; the app does not use it yet.
+
 ## Two versions of the app
 
 | App | App ID | Server | Run it with |
@@ -27,7 +34,7 @@ prototype first, then the same file is run on live before a release.
 | Jevvels | `com.vasskep.jevvel` | `jevvels_app` | `flutter run` |
 | Jevvels v2 | `com.vasskep.jevvel.v2` | `jevvels_prototype` | `flutter run --flavor v2` |
 
-Both come from the same code. `lib/src/server.dart` holds the addresses. The
+Both come from the same code. `lib/core/config/server.dart` holds the addresses. The
 keys are in `.env` (live) and `.env.v2` (prototype), which are not in git; each
 has one line, `SUPABASE_ANON_KEY=...`, with the publishable or anon key.
 

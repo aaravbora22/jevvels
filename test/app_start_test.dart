@@ -2,17 +2,17 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jevvels/authentication/domain/repositories/auth_repository.dart';
-import 'package:jevvels/authentication/domain/usecases/reset_password.dart';
-import 'package:jevvels/authentication/domain/usecases/sign_in.dart';
-import 'package:jevvels/authentication/domain/usecases/sign_out.dart';
-import 'package:jevvels/authentication/domain/usecases/sign_up.dart';
-import 'package:jevvels/authentication/presentation/pages/login_page.dart';
+import 'package:jevvels/features/auth/domain/repositories/auth_repository.dart';
+import 'package:jevvels/features/auth/domain/usecases/reset_password.dart';
+import 'package:jevvels/features/auth/domain/usecases/sign_in.dart';
+import 'package:jevvels/features/auth/domain/usecases/sign_out.dart';
+import 'package:jevvels/features/auth/domain/usecases/sign_up.dart';
+import 'package:jevvels/features/auth/presentation/pages/login_page.dart';
 import 'package:jevvels/main.dart';
-import 'package:jevvels/powersync/local_account.dart';
-import 'package:jevvels/powersync/powersync_connector.dart';
-import 'package:jevvels/src/server.dart';
-import 'package:jevvels/src/pages/dashboard.dart';
+import 'package:jevvels/core/database/local_account.dart';
+import 'package:jevvels/core/database/powersync_connector.dart';
+import 'package:jevvels/core/config/server.dart';
+import 'package:jevvels/features/dashboard/pages/dashboard_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -29,7 +29,8 @@ class _FakeAuth implements AuthRepository {
   }
 
   @override
-  Future<void> signUp(String email, String password) async {}
+  Future<void> signUp(String email, String password) async =>
+      attempts.add('sign up $email'); // made, but not logged in
 
   @override
   Future<void> signOut() async {}
@@ -91,6 +92,8 @@ void main() {
     await tester.pump(const Duration(seconds: 3)); // the splash screen
     await settle();
     expect(find.byType(Dashboard), findsOneWidget);
+    expect(find.text('Log in to see your portfolio'), findsOneWidget);
+    expect(find.textContaining('Getting your entries'), findsNothing);
     for (final tile in ['Bills', 'Items', 'Metals']) {
       expect(find.text(tile), findsOneWidget);
     }
@@ -142,6 +145,18 @@ void main() {
     await press('Back to login');
     expect(auth.attempts.last, 'cancel');
     expect(find.byType(LoginPage), findsOneWidget);
+
+    // A new account whose email must be confirmed first is not logged in
+    await press("Don't have an account? Sign Up");
+    await tester.enterText(find.byType(TextField).at(0), ' new@example.com ');
+    await tester.enterText(find.byType(TextField).at(1), 'new password');
+    await tester.enterText(find.byType(TextField).at(2), 'new password');
+    await press('Sign Up');
+    await settle();
+    expect(auth.attempts.last, 'sign up new@example.com');
+    expect(find.byType(LoginPage), findsOneWidget);
+    expect(find.textContaining('sent to new@example.com'), findsOneWidget);
+    expect(find.byType(Dashboard), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 15));

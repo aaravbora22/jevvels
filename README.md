@@ -97,6 +97,32 @@ The application combines Flutter's responsive UI framework with Supabase's cloud
 
 ---
 
+## Project Structure
+
+```text
+lib/
+├── main.dart          Starts the app
+├── core/              Shared by every feature
+│   ├── config/        Which server each version of the app uses
+│   ├── database/      Data on the phone, and syncing it
+│   └── ui/            Colors, text, buttons, cards and fields
+└── features/          One folder per part of the app
+    ├── app_lock/      Face ID and Touch ID
+    ├── auth/          Login, sign up and password reset
+    ├── dashboard/     Home screen
+    ├── entries/       Items and bills: adding, listing, photos
+    ├── metals/        Metal prices and values
+    └── settings/
+test/                  Same folders as lib/
+supabase/              Server database setup and changes
+powersync/             Rules for what syncs to each phone
+```
+
+Inside a feature, `data/` loads and saves, `pages/` are full screens and
+`widgets/` are parts of a screen. `core/` never uses anything from `features/`.
+
+---
+
 ## Engineering Highlights
 
 - **End-to-end development:** Designed, developed, and published a production iOS application.
